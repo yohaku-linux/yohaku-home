@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Layers } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { Manta } from './Manta'
 
 function Clock() {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 15000)
-    return () => clearInterval(timer)
+    return installWindowVisibilityInterval({ run: () => setNow(new Date()), intervalMs: 15000 })
   }, [])
   return <time>{now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</time>
 }
