@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import Home from './Home'
 import { botKey } from './home-session'
 
 const catalog = vi.hoisted(() => ({
-  bots: Array<{ hostId: string; id: string; name: string; agent: string }>()
+  bots: Array<{ hostId: ExecutionHostId; id: string; name: string; agent: string }>()
 }))
 vi.mock('@/lib/bot-catalog', () => ({ useBots: () => catalog.bots }))
 vi.mock('../bots/use-bot-chat-tree', () => ({
@@ -54,7 +55,7 @@ it.each(['new', 'import'])(
     if (mode === 'import') {
       fireEvent.click(screen.getByText('Import'))
     }
-    const a = { hostId: 'local', id: 'a', name: 'A', agent: 'codex' }
+    const a: (typeof catalog.bots)[number] = { hostId: 'local', id: 'a', name: 'A', agent: 'codex' }
     const b = { ...a, id: 'b', name: 'B' }
     catalog.bots = [a]
     view.rerender(<Home open close={() => {}} navigate={() => {}} />)
