@@ -12,6 +12,9 @@ function applyMainWindowViewRequest(
 ): void {
   const store = useAppStore.getState()
   switch (request.view) {
+    case 'yohaku-home':
+      window.dispatchEvent(new CustomEvent('yohaku-home', { detail: request.sourceWindowKey }))
+      return
     case 'settings':
       if (
         request.settingsTarget !== undefined &&

@@ -1,4 +1,4 @@
-import { BrowserWindow } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { MainWindowFocusLifecycle } from './main-window-focus-lifecycle'
 import { installMainWindowShortcutRouting } from './main-window-shortcut-routing'
@@ -31,7 +31,8 @@ function pressCtrl(
   code: string,
   focused: Partial<
     Pick<MainWindowFocusLifecycle, 'isMarkdownEditorFocused' | 'isFloatingTerminalInputFocused'>
-  > = {}
+  > = {},
+  shift = false
 ) {
   const mainWindow = new BrowserWindow()
   const focus: MainWindowFocusLifecycle = {
@@ -50,7 +51,7 @@ function pressCtrl(
   mainWindow.webContents.emit(
     'before-input-event',
     { preventDefault },
-    { type: 'keyDown', key, code, control: true, meta: false, alt: false, shift: false }
+    { type: 'keyDown', key, code, control: true, meta: false, alt: false, shift }
   )
   return { preventDefault, send: vi.mocked(mainWindow.webContents.send) }
 }
@@ -83,4 +84,13 @@ it('leaves a key Orca passes to the floating terminal there, even when a plugin 
   })
   expect(preventDefault).not.toHaveBeenCalled()
   expect(send).not.toHaveBeenCalled()
+})
+
+it('leaves the Home chord available in development builds', () => {
+  Object.defineProperty(app, 'isPackaged', { value: false, configurable: true })
+  try {
+    expect(pressCtrl('F12', 'F12', {}, true).preventDefault).not.toHaveBeenCalled()
+  } finally {
+    Object.defineProperty(app, 'isPackaged', { value: true })
+  }
 })

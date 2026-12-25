@@ -2,6 +2,7 @@ import type { ExecutionHostId } from '../execution-host/execution-host'
 import { isNonEmptyString, isPlainObject, parseExactHostId } from './window-claim-codec'
 
 export const MAIN_WINDOW_APP_VIEWS = [
+  'yohaku-home',
   'settings',
   'tasks',
   'automations',
@@ -29,6 +30,7 @@ export type MainWindowAutomationBotFilter = {
 
 export type OpenInMainWindowRequest = {
   readonly view: MainWindowAppView
+  readonly sourceWindowKey?: string
   readonly settingsTarget?: unknown
   readonly automationRunNavigation?: MainWindowAutomationRunNavigation
   readonly automationBotFilter?: MainWindowAutomationBotFilter

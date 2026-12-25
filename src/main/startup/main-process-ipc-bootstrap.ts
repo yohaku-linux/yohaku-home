@@ -3,6 +3,7 @@ import { logStartupMilestone } from './diagnostics/startup-diagnostics'
 import { mainProcessState as state } from './main-process-state'
 import { parseOpenInMainWindowRequest } from '../../shared/window-ownership/main-window-view-request'
 import { registerDesktopCoreOwnerIpcHandlers } from '../ipc/desktop-core-owner-setting-ipc'
+import { windowOfSender } from '../window/app-window-registry'
 import { isFullTrustRendererSender } from '../ipc/renderer-requests/main-renderer-sender-trust'
 import { sendToAllFullWindows } from '../window/app-window-routing'
 import {
@@ -89,6 +90,14 @@ export function registerMainProcessIpcHandlers(): void {
     const request = parseOpenInMainWindowRequest(rawRequest)
     if (!request) {
       return { ok: false }
+    }
+    if (request.view === 'yohaku-home') {
+      const sourceWindowKey = windowOfSender(event.sender)?.windowKey
+      return {
+        ok:
+          !!sourceWindowKey &&
+          (await openAppViewInMainWindow({ view: request.view, sourceWindowKey }))
+      }
     }
     return { ok: await openAppViewInMainWindow(request) }
   })

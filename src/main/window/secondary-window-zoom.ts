@@ -1,3 +1,4 @@
+import { routeSecondaryHomeShortcut } from './secondary-home-shortcut'
 import type { BrowserWindow, Event as ElectronEvent, Input } from 'electron'
 import { clampUIZoomLevel } from '../../shared/app-lifecycle/windows/ui-zoom-level'
 import { normalizeTerminalShortcutPolicy } from '../../shared/keybindings/effective'
@@ -106,6 +107,10 @@ export function installSecondaryFullWindowInputRouting(
     }
     if (focusMirror.isShortcutRecorderFocused() || textInputOwnsComposition(input)) {
       sandboxedFrameDoubleTapDetector.reset()
+      return
+    }
+    if (routeSecondaryHomeShortcut(window, input)) {
+      event.preventDefault()
       return
     }
     const detected = sandboxedFrameDoubleTapDetector.process(

@@ -1,5 +1,6 @@
+import { useHomeShortcut } from './components/yohaku/use-home-shortcut'
 import { PluginUpdateReviewHost } from './components/plugins/dialogs/PluginUpdateReviewHost'
-import { useCallback, useEffect, useLayoutEffect } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -87,6 +88,8 @@ function PersistedUIWriter(): null {
   return null
 }
 
+const YohakuHome = lazy(() => import('./components/yohaku/Home'))
+
 function App(): React.JSX.Element {
   const layout = useAppChromeLayout()
   const tilingWindowMode = useAppStoreKey(
@@ -119,6 +122,7 @@ function App(): React.JSX.Element {
   const onboardingGate = useOnboardingAndFeatureTips()
 
   useAppShellServices()
+  const home = useHomeShortcut(isMainWindow(), desktop)
   // Load drafts before the startup chain so no failed step can skip them.
   useEffect(startNativeChatDraftLoad, [])
   // Committed WSL moves only: the list is empty otherwise, and always with the internal gate closed.
@@ -187,6 +191,13 @@ function App(): React.JSX.Element {
               <AddToChatPointMenuHost />
               <LinkRoutingPreferenceDialogProvider>
                 <AppBackgroundServices />
+                {desktop && isMainWindow() && (
+                  <Suspense
+                    fallback={home.open ? <div className="fixed inset-0 z-50 bg-white" /> : null}
+                  >
+                    <YohakuHome open={home.open} close={home.hide} navigate={home.navigate} />
+                  </Suspense>
+                )}
                 {showsDockBadge && (
                   <UnreadDockBadgeSync floatingTerminalOpen={floatingWorkspace.open} />
                 )}
@@ -230,7 +241,9 @@ function App(): React.JSX.Element {
           <PinnedTabCloseDialog />
           <RunningTerminalCloseDialog />
           {/* Mount last: key owners run in registration order, and the global handler must follow them. */}
-          <AppGlobalKeybindings layout={layout} floatingWorkspace={floatingWorkspace} />
+          {!home.open && (
+            <AppGlobalKeybindings layout={layout} floatingWorkspace={floatingWorkspace} />
+          )}
         </>
       )}
       {/* Electron drag hit-testing follows DOM order, ignoring z-index; render Linux controls last to keep them clickable. */}
