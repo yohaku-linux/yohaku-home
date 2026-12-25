@@ -34,7 +34,6 @@ export default function Home({
   const bots = useBots(open)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [owner, setOwner] = useState<string | null>(null)
-  const beforeCreate = useRef<Set<string> | null>(null)
   const [dialog] = useState(() => document.createElement('dialog'))
   const first = bots[0]
   if (owner === null && first) {
@@ -109,7 +108,9 @@ export default function Home({
     collapse()
   }
   function create() {
-    beforeCreate.current = new Set(bots.map(botKey))
+    if (!key) {
+      setOwner('')
+    }
     setCreation('new')
   }
   function send() {
@@ -382,15 +383,6 @@ export default function Home({
           mode={creation}
           onImport={() => setCreation('import')}
           onClose={() => setCreation(null)}
-          onCreated={() => {
-            setCreation(null)
-            const created = bots.filter((b) => !beforeCreate.current?.has(botKey(b)))
-            if (created.length === 1) {
-              choose(botKey(created[0]))
-            }
-            setChosen(null)
-            setSelection(null)
-          }}
         />
       )}
     </PortalContainerContext>,

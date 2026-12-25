@@ -142,7 +142,7 @@ export function LazyBotCreationDialog({
 }: {
   mode: 'new' | 'import'
   onClose: () => void
-  onCreated: () => void
+  onCreated?: () => void
   onImport: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -179,7 +179,7 @@ export function LazyBotCreationDialog({
             onOpenChange={onClose}
             onCreated={() => {
               created.current = true
-              onCreated()
+              onCreated?.()
             }}
           />
         ) : (
