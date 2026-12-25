@@ -25,7 +25,7 @@ export function HomeHeader({ close }: { close: () => void }) {
         variant="ghost"
         onClick={close}
         aria-label={msg.back}
-        title={`${msg.back} (Ctrl/⌘ + Shift + F12)`}
+        title={`${msg.back} (${msg.backShortcut})`}
       >
         <Layers />
         <i />

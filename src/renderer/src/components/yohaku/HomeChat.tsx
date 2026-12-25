@@ -183,7 +183,7 @@ export function HomeChat({
             <h1>{msg.greeting}</h1>
             <article>
               <textarea
-                aria-label={msg.message}
+                aria-label={msg.messageLabel}
                 ref={input}
                 disabled={busy}
                 value={draft}
