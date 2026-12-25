@@ -3,7 +3,7 @@ import { useId } from 'react'
 export function Manta() {
   const id = useId().replaceAll(':', '')
   return (
-    <svg className="yh-manta" aria-hidden="true" viewBox="0 0 200 108" fill="none">
+    <svg data-yh-manta="" aria-hidden="true" viewBox="0 0 200 108" fill="none">
       <defs>
         <linearGradient id={id} x2="0" y2="1">
           <stop stopColor="var(--manta-crest)" />

@@ -1,3 +1,4 @@
+import { useHomeMessages } from './home-messages'
 import { lazy, Suspense, useMemo } from 'react'
 import {
   PanelRight,
@@ -22,11 +23,12 @@ import { Manta } from './Manta'
 const Chat = lazy(() => import('../native-chat/NativeChatView'))
 
 function Conversation({ bot, id, agent }: { bot: Bot; id: string; agent: BotAgent }) {
+  const msg = useHomeMessages()
   const { hostId } = bot
   const target = useMemo(() => botTarget({ hostId }), [hostId])
   const current = useStructuredAgentSessionActiveAgent(id, target)
   return (
-    <Suspense fallback="読み込み中…">
+    <Suspense fallback={msg.loading}>
       <Chat
         mode="structured"
         isVisible
@@ -49,13 +51,14 @@ function AgentMenu({
   select: (agent: BotAgent) => void
   agent: BotAgent
 }) {
+  const msg = useHomeMessages()
   const { choices } = useBotAgentMenu(bot.hostId, true, agent)
   return (
-    <label className="yh-agent">
+    <label>
       <SlidersHorizontal />
       {agent}
       <select
-        aria-label="AI を選択"
+        aria-label={msg.pickAI}
         value={agent}
         onChange={(e) => {
           if (isBotAgent(e.target.value)) {
@@ -122,23 +125,24 @@ export function HomeChat({
   close: () => void
   settings: () => void
 }) {
+  const msg = useHomeMessages()
   const key = bot ? botKey(bot) : ''
   return (
     <main>
-      <div className="yh-tools">
+      <div data-yh-tools="">
         {!left && navigation}
         {bots.length ? (
           <label>
-            {bot?.name ?? 'Bot を選択'}
+            {bot?.name ?? msg.pickBot}
             <ChevronDown />
             <select
-              aria-label="Bot を選択"
+              aria-label={msg.pickBot}
               disabled={busy}
               value={key}
               onChange={(e) => choose(e.target.value)}
             >
               {(!bot || hasUnassignedDraft) && (
-                <option value="">{hasUnassignedDraft ? '未割り当ての下書き' : 'Bot を選択'}</option>
+                <option value="">{hasUnassignedDraft ? msg.unassigned : msg.pickBot}</option>
               )}
               {bots.map((b) => (
                 <option key={botKey(b)} value={botKey(b)}>
@@ -149,16 +153,16 @@ export function HomeChat({
           </label>
         ) : (
           <Button variant="ghost" onClick={create}>
-            Bot を作成
+            {msg.createBot}
             <ChevronDown />
           </Button>
         )}
-        <Button variant="ghost" aria-label="作業状況" onClick={toggleRight}>
+        <Button variant="ghost" aria-label={msg.status} onClick={toggleRight}>
           <PanelRight />
         </Button>
       </div>
       {selection ? (
-        <div className="yh-chat">
+        <div data-yh-chat="">
           {bot && session ? (
             <Conversation
               key={JSON.stringify([key, session])}
@@ -168,22 +172,22 @@ export function HomeChat({
             />
           ) : (
             <Button variant="outline" onClick={() => choose(key)}>
-              会話を開けません。新しいチャットへ
+              {msg.unavailable}
             </Button>
           )}
         </div>
       ) : (
-        <section className="yh-start">
+        <section data-yh-start="">
           <div>
             <Manta />
-            <h1>今日は何をしよう？</h1>
+            <h1>{msg.greeting}</h1>
             <article>
               <textarea
-                aria-label="メッセージ"
+                aria-label={msg.message}
                 ref={input}
                 disabled={busy}
                 value={draft}
-                placeholder={bot ? `${bot.name}に聞いてみる` : 'メッセージを入力'}
+                placeholder={bot ? msg.ask(bot.name) : msg.enterMessage}
                 onChange={(e) => onDraft(e.target.value)}
                 onCompositionStart={() => {
                   onComposing(true)
@@ -205,7 +209,7 @@ export function HomeChat({
                 }}
               />
               <div>
-                <Button variant="ghost" onClick={search} aria-label="プロジェクトと履歴を検索">
+                <Button variant="ghost" onClick={search} aria-label={msg.projectSearch}>
                   <Plus />
                 </Button>
                 {bot && agent ? (
@@ -213,12 +217,12 @@ export function HomeChat({
                 ) : (
                   <Button variant="ghost" onClick={create}>
                     <SlidersHorizontal />
-                    AI を設定
+                    {msg.setAI}
                   </Button>
                 )}
                 <Button
                   variant="ghost"
-                  aria-label="送信"
+                  aria-label={msg.send}
                   disabled={busy || !draft.trim()}
                   onClick={send}
                 >
@@ -227,7 +231,7 @@ export function HomeChat({
               </div>
             </article>
             {error && <p role="alert">{error}</p>}
-            <div className="yh-pills">
+            <div data-yh-pills="">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -236,15 +240,15 @@ export function HomeChat({
                 }}
               >
                 <PanelsTopLeft />
-                タスクを開く
+                {msg.tasks}
               </Button>
               <Button variant="outline" onClick={close}>
                 <RefreshCw />
-                作業を再開
+                {msg.resume}
               </Button>
               <Button variant="outline" onClick={settings}>
                 <Settings />
-                設定を変える
+                {msg.changeSettings}
               </Button>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { brand, useHomeMessages } from './home-messages'
 import { useEffect, useState } from 'react'
 import { Layers } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -13,17 +14,18 @@ function Clock() {
 }
 
 export function HomeHeader({ close }: { close: () => void }) {
+  const msg = useHomeMessages()
   return (
     <header>
       <strong>
         <Manta />
-        Yohaku Linux
+        {brand.system}
       </strong>
       <Button
         variant="ghost"
         onClick={close}
-        aria-label="開発画面に戻る"
-        title="開発画面に戻る (Ctrl/⌘ + Shift + F12)"
+        aria-label={msg.back}
+        title={`${msg.back} (Ctrl/⌘ + Shift + F12)`}
       >
         <Layers />
         <i />

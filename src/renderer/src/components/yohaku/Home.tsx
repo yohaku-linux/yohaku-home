@@ -1,3 +1,4 @@
+import { brand, useHomeMessages } from './home-messages'
 import { useHomeLayer, useWorkspaceHeading } from './use-home-layer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -31,6 +32,7 @@ export default function Home({
   close: () => void
   navigate: () => void
 }) {
+  const msg = useHomeMessages()
   const bots = useBots(open)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [owner, setOwner] = useState<string | null>(null)
@@ -126,14 +128,14 @@ export default function Home({
     }
     if (!bot || !agent) {
       if (bots.length) {
-        setError('送信先の Bot を選択してください')
+        setError(msg.recipient)
         return
       }
       create()
       return
     }
     if (bot.paused) {
-      setError('Bot が一時停止中です')
+      setError(msg.paused)
       return
     }
     sending.current = true
@@ -144,15 +146,13 @@ export default function Home({
     void startBotSession(bot, { agent })
       .then((id) => {
         if (!sendStructuredAgentSessionMessage({ target, sessionId: id, text })) {
-          throw new Error('送信できませんでした')
+          throw new Error(msg.failedSend)
         }
         setDrafts((d) => ({ ...d, [key]: '' }))
         setOwner(key)
         setSelection({ owner: key, id, fresh: true, agent })
       })
-      .catch((e: unknown) =>
-        setError(e instanceof Error ? e.message : 'チャットを開始できませんでした')
-      )
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : msg.failedStart))
       .finally(() => {
         sending.current = false
         setBusy(false)
@@ -186,14 +186,15 @@ export default function Home({
     setRight(!right)
   }
   const navigation = (
-    <Button variant="ghost" aria-label="ナビゲーション" onClick={toggleLeft}>
+    <Button variant="ghost" aria-label={msg.nav} onClick={toggleLeft}>
       <Menu />
     </Button>
   )
   return createPortal(
     <PortalContainerContext value={dialog}>
       <div
-        className="yh light"
+        data-yh=""
+        className="light"
         tabIndex={-1}
         ref={panel}
         onKeyDown={(e) => {
@@ -215,14 +216,14 @@ export default function Home({
         onKeyUp={(e) => e.stopPropagation()}
       >
         <HomeHeader close={close} />
-        <div className="yh-body">
+        <div data-yh-body="">
           {left && (
             <nav>
               <div>
                 {navigation}
                 <Button
                   variant="ghost"
-                  aria-label="検索"
+                  aria-label={msg.search}
                   onClick={() => setSearch(search === null ? '' : null)}
                 >
                   <Search />
@@ -231,8 +232,8 @@ export default function Home({
               {search !== null && (
                 <input
                   ref={searchInput}
-                  placeholder="検索"
-                  aria-label="履歴とプロジェクトを検索"
+                  placeholder={msg.search}
+                  aria-label={msg.historySearch}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -248,7 +249,7 @@ export default function Home({
                 }}
               >
                 <SquarePen />
-                新しいチャット
+                {msg.newChat}
               </Button>
               <Button
                 variant="ghost"
@@ -258,7 +259,7 @@ export default function Home({
                 }}
               >
                 <LayoutGrid />
-                プラグイン
+                {msg.plugins}
               </Button>
               <Button
                 variant="ghost"
@@ -272,13 +273,13 @@ export default function Home({
                 }}
               >
                 <Folder />
-                ワークスペース
+                {msg.workspaces}
               </Button>
               <Button variant="ghost" onClick={create}>
                 <Orbit />
-                Bot を追加
+                {msg.addBot}
               </Button>
-              <h3>プロジェクト</h3>
+              <h3>{msg.projects}</h3>
               {repos
                 .filter((r) => matches(r.displayName))
                 .map((r) => (
@@ -295,8 +296,8 @@ export default function Home({
                     <span>{r.displayName}</span>
                   </Button>
                 ))}
-              {!repos.length && <p>プロジェクトはありません</p>}
-              <h3>最近のチャット</h3>
+              {!repos.length && <p>{msg.noProjects}</p>}
+              <h3>{msg.recent}</h3>
               {chats
                 .filter((c) => matches(c.title))
                 .map((c) => (
@@ -312,23 +313,23 @@ export default function Home({
                 ))}
               {tree.state === 'failed' ? (
                 <Button variant="outline" onClick={tree.retry}>
-                  再試行
+                  {msg.retry}
                 </Button>
               ) : (
                 !chats.some((c) => matches(c.title)) && (
                   <p>
                     {bot && tree.state === 'loading'
-                      ? '読み込み中…'
+                      ? msg.loading
                       : search
-                        ? '該当するチャットはありません'
-                        : '履歴はありません'}
+                        ? msg.noResults
+                        : msg.noHistory}
                   </p>
                 )
               )}
               <footer>
                 <Manta />
-                Yohaku Home
-                <Button variant="ghost" onClick={settings} aria-label="設定">
+                {brand.home}
+                <Button variant="ghost" onClick={settings} aria-label={msg.settings}>
                   <Settings />
                 </Button>
               </footer>

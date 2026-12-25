@@ -1,3 +1,4 @@
+import { brand, useHomeMessages } from './home-messages'
 import { Folder, Layers, ArrowUpRight, X, MessageSquare } from 'lucide-react'
 import { useBotActivity } from '../bots/use-bot-activity'
 import { botActivityRowTitle } from '../bots/bot-activity-row-title'
@@ -31,6 +32,7 @@ export function HomeStatus({
   workspaceHeading: React.RefObject<HTMLHeadingElement | null>
   openChat: (id: string) => void
 }) {
+  const msg = useHomeMessages()
   const work = useBotActivity(bot)
   const worktrees = useAppStoreKey('worktreesByRepo')
   const folders = useAppStoreKey('folderWorkspaces')
@@ -66,13 +68,13 @@ export function HomeStatus({
           <svg viewBox="0 0 40 28" aria-hidden="true">
             <path fill="currentColor" d="M1 24Q8 24 13 17Q23 3 37 2Q26 16 39 25Q25 20 16 23Z" />
           </svg>
-          Orca
+          {brand.app}
         </strong>
-        <Button variant="ghost" aria-label="作業状況を閉じる" onClick={toggleRight}>
+        <Button variant="ghost" aria-label={msg.closeStatus} onClick={toggleRight}>
           <X />
         </Button>
       </div>
-      <h2>作業状況</h2>
+      <h2>{msg.status}</h2>
       {bot && (
         <strong>
           <BotAvatar bot={bot} className="size-16 overflow-hidden rounded-full" />
@@ -81,37 +83,31 @@ export function HomeStatus({
       )}
       {work.inProgress.map((row) => (
         <p key={row.key}>
-          {botActivityRowTitle(row)} · {row.dot === 'blocked' ? '確認待ち' : '進行中'}
+          {botActivityRowTitle(row)} · {row.dot === 'blocked' ? msg.waiting : msg.working}
         </p>
       ))}
       {activity.map((c) => (
         <Button key={c.chatId} variant="ghost" disabled={busy} onClick={() => openChat(c.chatId)}>
           <MessageSquare />
           <span>{c.title}</span>
-          {c.live === 'needs-you' ? '確認待ち' : '応答中'}
+          {c.live === 'needs-you' ? msg.waiting : msg.replying}
         </Button>
       ))}
       {!activity.length && !work.inProgress.length && (
-        <p>
-          {!bot
-            ? 'Bot を選択してください'
-            : tree.state === 'ready'
-              ? '応答中のチャットはありません'
-              : '作業状況を取得できていません'}
-        </p>
+        <p>{!bot ? msg.selectBot : tree.state === 'ready' ? msg.noActive : msg.noStatus}</p>
       )}
       {work.completed.slice(0, 2).map((row) => (
         <p key={row.key}>
           {botActivityRowTitle(row)} ·{' '}
-          {row.dot === 'done' ? '完了' : row.dot === 'failed' ? '失敗' : '終了'}
+          {row.dot === 'done' ? msg.done : row.dot === 'failed' ? msg.failed : msg.ended}
         </p>
       ))}
       <hr />
       <h2 tabIndex={-1} ref={workspaceHeading}>
         <Layers />
-        ワークスペース
+        {msg.workspaces}
       </h2>
-      {workspaceRows.length ? workspaceRows : <p>該当するワークスペースはありません</p>}
+      {workspaceRows.length ? workspaceRows : <p>{msg.noWorkspaces}</p>}
     </aside>
   )
 }
