@@ -86,7 +86,8 @@ export function HomeChat({
   input,
   draft,
   onDraft,
-  composing,
+  isComposing,
+  onComposing,
   send,
   search,
   agent,
@@ -110,7 +111,8 @@ export function HomeChat({
   input: React.RefObject<HTMLTextAreaElement | null>
   draft: string
   onDraft: (text: string) => void
-  composing: React.RefObject<boolean>
+  isComposing: () => boolean
+  onComposing: (value: boolean) => void
   send: () => void
   search: () => void
   agent: BotAgent | undefined
@@ -184,17 +186,17 @@ export function HomeChat({
                 placeholder={bot ? `${bot.name}に聞いてみる` : 'メッセージを入力'}
                 onChange={(e) => onDraft(e.target.value)}
                 onCompositionStart={() => {
-                  composing.current = true
+                  onComposing(true)
                 }}
                 onCompositionEnd={() => {
-                  composing.current = false
+                  onComposing(false)
                 }}
                 onKeyDown={(e) => {
                   if (
                     e.key === 'Enter' &&
                     !e.shiftKey &&
                     !e.nativeEvent.isComposing &&
-                    !composing.current &&
+                    !isComposing() &&
                     e.keyCode !== 229
                   ) {
                     e.preventDefault()

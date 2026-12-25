@@ -5,7 +5,6 @@ export function useHomeLayer({
   close,
   input,
   panel,
-  composing,
   setLeft,
   setRight
 }: {
@@ -14,23 +13,24 @@ export function useHomeLayer({
   close: () => void
   input: RefObject<HTMLTextAreaElement | null>
   panel: RefObject<HTMLDivElement | null>
-  composing: RefObject<boolean>
   setLeft: (value: boolean) => void
   setRight: (value: boolean) => void
 }) {
+  const composing = useRef(false)
   useLayoutEffect(() => {
     if (!open) {
       return
     }
-    dialog.className = 'yh-layer'
+    dialog.setAttribute('class', 'yh-layer')
     dialog.setAttribute('aria-label', 'Yohaku Home')
     document.body.append(dialog)
-    dialog.oncancel = (e) => {
+    const cancel = (e: Event) => {
       e.preventDefault()
       if (!dialog.querySelector('[data-slot="dialog-content"]') && !composing.current) {
         close()
       }
     }
+    dialog.addEventListener('cancel', cancel)
     const previous = document.activeElement
     dialog.showModal()
     ;(input.current ?? panel.current)?.focus()
@@ -47,7 +47,7 @@ export function useHomeLayer({
     window.addEventListener('resize', resize)
     return () => {
       window.removeEventListener('resize', resize)
-      dialog.oncancel = null
+      dialog.removeEventListener('cancel', cancel)
       dialog.close()
       dialog.remove()
       composing.current = false
@@ -55,7 +55,13 @@ export function useHomeLayer({
         previous.focus({ preventScroll: true })
       }
     }
-  }, [open, dialog, close, input, panel, composing, setLeft, setRight])
+  }, [open, dialog, close, input, panel, setLeft, setRight])
+  return {
+    isComposing: () => composing.current,
+    setComposing: (value: boolean) => {
+      composing.current = value
+    }
+  }
 }
 
 export function useWorkspaceHeading() {

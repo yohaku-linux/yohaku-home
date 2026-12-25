@@ -66,13 +66,20 @@ export default function Home({
   const [right, setRight] = useState(() => innerWidth >= 1150)
   const input = useRef<HTMLTextAreaElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const composing = useRef(false)
   const repos = useAppStoreKey('repos')
   if (!left && search !== null) {
     setSearch(null)
   }
   const matches = (s: string) => s.toLowerCase().includes(search?.trim().toLowerCase() ?? '')
-  useHomeLayer({ open, dialog, close, input, panel, composing, setLeft, setRight })
+  const { isComposing, setComposing } = useHomeLayer({
+    open,
+    dialog,
+    close,
+    input,
+    panel,
+    setLeft,
+    setRight
+  })
   useEffect(() => {
     if (open && !selection) {
       input.current?.focus()
@@ -114,7 +121,7 @@ export default function Home({
     setCreation('new')
   }
   function send() {
-    if (sending.current || composing.current || !draft.trim()) {
+    if (sending.current || isComposing() || !draft.trim()) {
       return
     }
     if (!bot || !agent) {
@@ -347,7 +354,8 @@ export default function Home({
               }
               setDrafts((d) => ({ ...d, [key]: text }))
             }}
-            composing={composing}
+            isComposing={isComposing}
+            onComposing={setComposing}
             send={send}
             search={() => {
               setLeft(true)
