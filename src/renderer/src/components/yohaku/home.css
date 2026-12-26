@@ -31,7 +31,7 @@
   -webkit-app-region: no-drag;
   pointer-events: auto;
 }
-[data-yh] :is(header, nav, aside, [data-yh-tools], [data-yh-start]) button {
+[data-yh] :is(header, nav, [data-yh-settings], [data-yh-tools], [data-yh-start]) button {
   color: inherit;
   font-size: inherit;
   font-weight: 450;
@@ -43,18 +43,18 @@
   cursor: pointer;
 }
 [data-yh]
-  :is(header, nav, aside, [data-yh-tools], [data-yh-start])
+  :is(header, nav, [data-yh-settings], [data-yh-tools], [data-yh-start])
   button:is(:hover, [data-current='true']) {
   background: #e4e6ea;
 }
-[data-yh] :is(header, nav, aside, [data-yh-tools], [data-yh-start]) svg {
+[data-yh] :is(header, nav, [data-yh-settings], [data-yh-tools], [data-yh-start]) svg {
   width: 1.2em;
   height: 1.2em;
   stroke-width: 1.55;
   flex: none;
 }
 [data-yh]
-  :is(header, nav, aside, [data-yh-tools], [data-yh-start])
+  :is(header, nav, [data-yh-settings], [data-yh-tools], [data-yh-start])
   button[aria-label]:has(> svg:only-child) {
   width: 2.4em;
   padding: 0;
@@ -66,7 +66,6 @@
     strong,
     footer,
     nav > div,
-    aside > div,
     [data-yh-tools],
     label,
     article > div,
@@ -129,7 +128,7 @@
   min-width: 0;
 }
 [data-yh] nav,
-[data-yh] aside {
+[data-yh] [data-yh-settings] {
   overflow: auto;
   overscroll-behavior: contain;
   background: white;
@@ -141,25 +140,19 @@
   padding: 0 0.6em 0.9em;
   gap: 0.12em;
 }
-[data-yh] aside {
-  width: clamp(285px, 23.4vw, 465px);
-  border-left: 1px solid var(--line);
-  padding: 0 1em;
-}
 [data-yh] nav > div,
-[data-yh] aside > div,
 [data-yh-tools] {
   height: 3.4em;
   flex: none;
   justify-content: space-between;
 }
 [data-yh] nav > button,
-[data-yh] aside > button {
+[data-yh] [data-yh-grid] > div > button {
   width: 100%;
   justify-content: flex-start;
   flex: none;
 }
-[data-yh] :is(nav, aside) button span {
+[data-yh] :is(nav, [data-yh-settings]) button span {
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: left;
@@ -187,28 +180,28 @@
 [data-yh-start] article button:last-child {
   margin-left: auto;
 }
-[data-yh] aside strong {
+[data-yh] [data-yh-settings] strong {
   font-size: 1.23em;
   margin-left: 0.45em;
   overflow-wrap: anywhere;
 }
-[data-yh] aside strong svg {
+[data-yh] [data-yh-settings] strong svg {
   width: 1.55em;
 }
-[data-yh] aside h2 {
+[data-yh] [data-yh-settings] h2 {
   margin: 0.65em 0.38em 1em;
   font-weight: 600;
 }
-[data-yh] aside hr {
+[data-yh] [data-yh-settings] hr {
   border-color: var(--line);
   margin: 1.6em 0.35em 1.2em;
 }
-[data-yh] aside > button {
+[data-yh] [data-yh-grid] > div > button {
   border: 1px solid var(--line);
   margin-bottom: 0.6em;
   height: 3.5em;
 }
-[data-yh] :is(nav, aside, [data-yh-start]) p {
+[data-yh] :is(nav, [data-yh-settings], [data-yh-start]) p {
   font-size: 0.88em;
   color: var(--quiet);
   margin: 0.85em;
@@ -253,13 +246,14 @@
   padding: 1em 0;
 }
 [data-yh-start] > div {
-  width: min(85.5%, 900px);
+  width: min(84%, 960px);
   margin: auto;
   text-align: center;
 }
-[data-yh] [data-yh-start] > div > svg {
+[data-yh] [data-yh-start] > div > img {
   display: block;
-  width: min(10.3em, 48%);
+  width: min(10em, 48%);
+  filter: brightness(1.012);
   height: auto;
   margin: auto;
 }
@@ -317,15 +311,6 @@
   border-color: var(--line);
   padding: 0 1.4em;
 }
-@media (max-width: 1149px) {
-  [data-yh] aside {
-    position: absolute;
-    inset: clamp(38px, 4.9vh, 50px) 0 0 auto;
-    z-index: 3;
-    width: min(100%, 340px);
-    box-shadow: var(--shadow-floating);
-  }
-}
 @media (max-width: 899px) {
   [data-yh] nav {
     position: absolute;
@@ -360,8 +345,8 @@
   [data-yh-start] textarea {
     font-size: 16px;
   }
-  [data-yh] [data-yh-start] > div > svg {
-    width: 135px;
+  [data-yh] [data-yh-start] > div > img {
+    width: 150px;
   }
 }
 [data-yh-manta] {
@@ -372,4 +357,42 @@
   --manta-glint: #fff;
   --manta-left: #0096ff;
   --manta-right: #0069df;
+}
+
+[data-yh-body][hidden] {
+  display: none;
+}
+[data-yh-settings] {
+  flex: 1;
+  min-height: 0;
+  padding: 1.5em 5% 3em;
+}
+[data-yh-settings] > div {
+  max-width: 1100px;
+  margin: auto;
+}
+[data-yh-settings] h1 {
+  margin: 0.6em 0.35em 1em;
+}
+[data-yh-grid] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 2.5em;
+}
+[data-yh-grid] > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-yh-grid] button svg:last-child:not(:first-child) {
+  margin-left: auto;
+}
+[data-yh] nav footer {
+  position: sticky;
+  bottom: 0;
+  background: inherit;
+}
+[data-yh-chat] {
+  width: min(100%, 1100px);
+  --chat-content-max-width: 60rem;
+  margin-inline: auto;
 }

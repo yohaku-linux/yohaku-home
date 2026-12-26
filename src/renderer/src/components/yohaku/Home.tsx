@@ -1,18 +1,15 @@
 import { brand, useHomeMessages } from './home-messages'
-import { useHomeLayer, useWorkspaceHeading } from './use-home-layer'
+import { useHomeLayer } from './use-home-layer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Menu, Search, SquarePen, Orbit, Folder, Settings, LayoutGrid } from 'lucide-react'
+import { Menu, Search, SquarePen, Settings } from 'lucide-react'
 import { PortalContainerContext } from '@/components/ui/portal-container-context'
 import { Button } from '@/components/ui/button'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { appStoreActions } from '@/store/actions'
 import { useBots, startBotSession } from '@/lib/bot-catalog'
 import { botTarget } from '@/lib/bot-hosts'
 import { useBotChatTree } from '../bots/use-bot-chat-tree'
 import { LazyBotCreationDialog } from '../bots/lazy-bot-dialogs'
 import { sendStructuredAgentSessionMessage } from '../native-chat/session/structured/delivery/structured-agent-session-message-sender'
-import { activateRailDestination } from '../app-rail/app-rail-destinations'
 import type { BotAgent } from '../../../../shared/bot-types'
 import { assignHomeDraft, initialHomeOwner, botKey, resolveHomeSession } from './home-session'
 import { Manta } from './Manta'
@@ -43,7 +40,6 @@ export default function Home({
   }
   const bot = bots.find((b) => botKey(b) === owner) ?? null
   const key = bot ? botKey(bot) : ''
-  const workspace = useWorkspaceHeading()
   const searchInput = useRef<HTMLInputElement>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [chosen, setChosen] = useState<{ owner: string; agent: BotAgent } | null>(null)
@@ -65,10 +61,24 @@ export default function Home({
   const [error, setError] = useState('')
   const [search, setSearch] = useState<string | null>(null)
   const [left, setLeft] = useState(() => innerWidth >= 900)
-  const [right, setRight] = useState(() => innerWidth >= 1150)
+  const [managing, setManaging] = useState(false)
+  const previous = useRef<HTMLElement | null>(null)
+  const back = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (open && managing) {
+      back.current?.focus()
+    } else if (open && previous.current) {
+      const target = previous.current
+      previous.current = null
+      if (target.isConnected) {
+        target.focus()
+      } else {
+        ;(input.current ?? panel.current)?.focus()
+      }
+    }
+  }, [open, managing])
   const input = useRef<HTMLTextAreaElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const repos = useAppStoreKey('repos')
   if (!left && search !== null) {
     setSearch(null)
   }
@@ -79,28 +89,24 @@ export default function Home({
     close,
     input,
     panel,
-    setLeft,
-    setRight
+    setLeft
   })
   useEffect(() => {
-    if (open && !selection) {
+    if (open && !managing && !selection) {
       input.current?.focus()
     }
-  }, [key, open, selection])
+  }, [key, open, selection, managing])
   useEffect(() => {
-    if (open && left && search !== null) {
+    if (open && !managing && left && search !== null) {
       searchInput.current?.focus()
     }
-  }, [open, left, search])
+  }, [open, left, search, managing])
   if (!open) {
     return null
   }
   function collapse() {
     if (innerWidth < 900) {
       setLeft(false)
-    }
-    if (innerWidth < 1150) {
-      setRight(false)
     }
   }
   function choose(next: string) {
@@ -168,22 +174,14 @@ export default function Home({
     collapse()
   }
   const settings = () => {
-    navigate()
-    appStoreActions.openSettingsPage()
+    previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setSearch(null)
+    collapse()
+    setManaging(true)
   }
   const toggleLeft = () => {
-    if (innerWidth < 1150) {
-      setRight(false)
-    }
     panel.current?.focus()
     setLeft(!left)
-  }
-  const toggleRight = () => {
-    if (innerWidth < 1150) {
-      setLeft(false)
-    }
-    panel.current?.focus()
-    setRight(!right)
   }
   const navigation = (
     <Button variant="ghost" aria-label={msg.nav} onClick={toggleLeft}>
@@ -204,9 +202,11 @@ export default function Home({
           }
           if (e.key === 'Escape' && !e.defaultPrevented) {
             e.preventDefault()
-            if (left && search !== null) {
+            if (managing) {
+              setManaging(false)
+            } else if (left && search !== null) {
               setSearch(null)
-            } else if (innerWidth < 1150 && (right || (innerWidth < 900 && left))) {
+            } else if (innerWidth < 900 && left) {
               collapse()
             } else {
               close()
@@ -216,7 +216,7 @@ export default function Home({
         onKeyUp={(e) => e.stopPropagation()}
       >
         <HomeHeader close={close} />
-        <div data-yh-body="">
+        <div data-yh-body="" hidden={managing} inert={managing}>
           {left && (
             <nav>
               <div>
@@ -251,52 +251,6 @@ export default function Home({
                 <SquarePen />
                 {msg.newChat}
               </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  navigate()
-                  activateRailDestination('plugins')
-                }}
-              >
-                <LayoutGrid />
-                {msg.plugins}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setSearch(null)
-                  workspace.reveal()
-                  setRight(true)
-                  if (innerWidth < 1150) {
-                    setLeft(false)
-                  }
-                }}
-              >
-                <Folder />
-                {msg.workspaces}
-              </Button>
-              <Button variant="ghost" onClick={create}>
-                <Orbit />
-                {msg.addBot}
-              </Button>
-              <h3>{msg.projects}</h3>
-              {repos
-                .filter((r) => matches(r.displayName))
-                .map((r) => (
-                  <Button
-                    variant="ghost"
-                    key={r.id}
-                    onClick={() => {
-                      navigate()
-                      appStoreActions.openSettingsTarget({ pane: 'repo', repoId: r.id })
-                      appStoreActions.openSettingsPage()
-                    }}
-                  >
-                    <Folder />
-                    <span>{r.displayName}</span>
-                  </Button>
-                ))}
-              {!repos.length && <p>{msg.noProjects}</p>}
               <h3>{msg.recent}</h3>
               {chats
                 .filter((c) => matches(c.title))
@@ -344,7 +298,6 @@ export default function Home({
             busy={busy}
             choose={choose}
             create={create}
-            toggleRight={toggleRight}
             selection={selection}
             session={session}
             input={input}
@@ -361,9 +314,6 @@ export default function Home({
             search={() => {
               setLeft(true)
               setSearch('')
-              if (innerWidth < 1150) {
-                setRight(false)
-              }
             }}
             agent={agent}
             onAgent={(agent) => setChosen({ owner: key, agent })}
@@ -372,20 +322,26 @@ export default function Home({
             close={close}
             settings={settings}
           />
-          {right && (
-            <HomeStatus
-              bot={bot}
-              bots={bots}
-              busy={busy}
-              toggleRight={toggleRight}
-              navigate={navigate}
-              matches={matches}
-              workspaceHeading={workspace.heading}
-              tree={tree}
-              openChat={openChat}
-            />
-          )}
         </div>
+        {managing && (
+          <HomeStatus
+            bot={bot}
+            bots={bots}
+            busy={busy}
+            back={back}
+            create={create}
+            dismiss={() => setManaging(false)}
+            navigate={() => {
+              setManaging(false)
+              navigate()
+            }}
+            tree={tree}
+            openChat={(id) => {
+              setManaging(false)
+              openChat(id)
+            }}
+          />
+        )}
       </div>
       {creation && (
         <LazyBotCreationDialog

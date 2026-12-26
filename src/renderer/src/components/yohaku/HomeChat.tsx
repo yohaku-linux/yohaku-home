@@ -1,7 +1,6 @@
 import { useHomeMessages } from './home-messages'
 import { lazy, Suspense, useMemo } from 'react'
 import {
-  PanelRight,
   ArrowUp,
   Settings,
   RefreshCw,
@@ -18,7 +17,7 @@ import { activateRailDestination } from '../app-rail/app-rail-destinations'
 import { isBotAgent, type Bot, type BotAgent } from '../../../../shared/bot-types'
 import { structuredAgentSessionTabId } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 import { botKey } from './home-session'
-import { Manta } from './Manta'
+import ring from './yohaku-ring.png'
 
 const Chat = lazy(() => import('../native-chat/NativeChatView'))
 
@@ -83,7 +82,7 @@ export function HomeChat({
   busy,
   choose,
   create,
-  toggleRight,
+
   selection,
   session,
   input,
@@ -108,7 +107,7 @@ export function HomeChat({
   busy: boolean
   choose: (key: string) => void
   create: () => void
-  toggleRight: () => void
+
   selection: { agent: BotAgent } | null
   session: string | null
   input: React.RefObject<HTMLTextAreaElement | null>
@@ -157,9 +156,11 @@ export function HomeChat({
             <ChevronDown />
           </Button>
         )}
-        <Button variant="ghost" aria-label={msg.status} onClick={toggleRight}>
-          <PanelRight />
-        </Button>
+        {!left && (
+          <Button variant="ghost" aria-label={msg.settings} onClick={settings}>
+            <Settings />
+          </Button>
+        )}
       </div>
       {selection ? (
         <div data-yh-chat="">
@@ -179,7 +180,7 @@ export function HomeChat({
       ) : (
         <section data-yh-start="">
           <div>
-            <Manta />
+            <img src={ring} alt="" />
             <h1>{msg.greeting}</h1>
             <article>
               <textarea
@@ -209,7 +210,7 @@ export function HomeChat({
                 }}
               />
               <div>
-                <Button variant="ghost" onClick={search} aria-label={msg.projectSearch}>
+                <Button variant="ghost" onClick={search} aria-label={msg.historySearch}>
                   <Plus />
                 </Button>
                 {bot && agent ? (

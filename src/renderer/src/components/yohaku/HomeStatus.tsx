@@ -1,5 +1,17 @@
-import { brand, useHomeMessages } from './home-messages'
-import { Folder, Layers, ArrowUpRight, X, MessageSquare } from 'lucide-react'
+import { activateRailDestination } from '../app-rail/app-rail-destinations'
+import { appStoreActions } from '@/store/actions'
+import { useHomeMessages } from './home-messages'
+import {
+  Folder,
+  Layers,
+  ArrowUpRight,
+  ArrowLeft,
+  LayoutGrid,
+  Orbit,
+  Settings,
+  Plus,
+  MessageSquare
+} from 'lucide-react'
 import { useBotActivity } from '../bots/use-bot-activity'
 import { botActivityRowTitle } from '../bots/bot-activity-row-title'
 import { Button } from '@/components/ui/button'
@@ -15,24 +27,25 @@ export function HomeStatus({
   bot,
   bots,
   busy,
-  toggleRight,
+  back,
+  create,
+  dismiss,
   navigate,
-  matches,
   tree,
-  workspaceHeading,
   openChat
 }: {
   bot: Bot | null
   bots: readonly Bot[]
   busy: boolean
-  toggleRight: () => void
+  back: React.RefObject<HTMLButtonElement | null>
+  create: () => void
+  dismiss: () => void
   navigate: () => void
-  matches: (name: string) => boolean
   tree: ReturnType<typeof useBotChatTree>
-  workspaceHeading: React.RefObject<HTMLHeadingElement | null>
   openChat: (id: string) => void
 }) {
   const msg = useHomeMessages()
+  const repos = useAppStoreKey('repos')
   const work = useBotActivity(bot)
   const worktrees = useAppStoreKey('worktreesByRepo')
   const folders = useAppStoreKey('folderWorkspaces')
@@ -42,72 +55,133 @@ export function HomeStatus({
       .filter((f) => !bots.some((b) => b.folderWorkspaceId === f.id))
       .map((f) => getFolderWorkspaceWorktree(f))
   ]
-  const workspaceRows = spaces
-    .filter((w) => matches(w.displayName))
-    .map((w) => (
-      <Button
-        variant="ghost"
-        key={getWorktreeHostIdentity(w)}
-        onClick={() => {
-          navigate()
-          activateAndRevealWorkspace(w.id, { executionHostId: w.hostId })
-        }}
-      >
-        <Folder />
-        <span>{w.displayName}</span>
-        <ArrowUpRight />
-      </Button>
-    ))
+  const workspaceRows = spaces.map((w) => (
+    <Button
+      variant="ghost"
+      key={getWorktreeHostIdentity(w)}
+      onClick={() => {
+        navigate()
+        activateAndRevealWorkspace(w.id, { executionHostId: w.hostId })
+      }}
+    >
+      <Folder />
+      <span>{w.displayName}</span>
+      <ArrowUpRight />
+    </Button>
+  ))
   const activity = tree.chats
     .filter((c) => !c.run && !c.person && !c.homeOf)
     .filter((c) => c.live !== 'idle')
   return (
-    <aside>
+    <section data-yh-settings="" aria-label={msg.settings}>
       <div>
-        <strong>
-          <svg viewBox="0 0 40 28" aria-hidden="true">
-            <path fill="currentColor" d="M1 24Q8 24 13 17Q23 3 37 2Q26 16 39 25Q25 20 16 23Z" />
-          </svg>
-          {brand.app}
-        </strong>
-        <Button variant="ghost" aria-label={msg.closeStatus} onClick={toggleRight}>
-          <X />
+        <Button ref={back} variant="ghost" onClick={dismiss}>
+          <ArrowLeft />
+          {msg.returnChat}
         </Button>
+        <h1>{msg.settings}</h1>
+        <div data-yh-grid="">
+          <div>
+            <Button variant="ghost" onClick={create}>
+              <Plus />
+              {msg.addBot}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                navigate()
+                appStoreActions.openSettingsTarget({ pane: 'bots', repoId: null })
+                appStoreActions.openSettingsPage()
+              }}
+            >
+              <Orbit />
+              {msg.manage}
+              <ArrowUpRight />
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                navigate()
+                activateRailDestination('plugins')
+              }}
+            >
+              <LayoutGrid />
+              {msg.plugins}
+              <ArrowUpRight />
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                navigate()
+                appStoreActions.openSettingsPage()
+              }}
+            >
+              <Settings />
+              {msg.appSettings}
+              <ArrowUpRight />
+            </Button>
+            <hr />
+            <h2>{msg.projects}</h2>
+            {repos.map((r) => (
+              <Button
+                variant="ghost"
+                key={r.id}
+                onClick={() => {
+                  navigate()
+                  appStoreActions.openSettingsTarget({ pane: 'repo', repoId: r.id })
+                  appStoreActions.openSettingsPage()
+                }}
+              >
+                <Folder />
+                <span>{r.displayName}</span>
+                <ArrowUpRight />
+              </Button>
+            ))}
+            {!repos.length && <p>{msg.noProjects}</p>}
+          </div>
+          <div>
+            <h2>{msg.status}</h2>
+            {bot && (
+              <strong>
+                <BotAvatar bot={bot} className="size-16 overflow-hidden rounded-full" />
+                {bot.name}
+              </strong>
+            )}
+            {work.inProgress.map((row) => (
+              <p key={row.key}>
+                {botActivityRowTitle(row)} · {row.dot === 'blocked' ? msg.waiting : msg.working}
+              </p>
+            ))}
+            {activity.map((c) => (
+              <Button
+                key={c.chatId}
+                variant="ghost"
+                disabled={busy}
+                onClick={() => openChat(c.chatId)}
+              >
+                <MessageSquare />
+                <span>{c.title}</span>
+                {c.live === 'needs-you' ? msg.waiting : msg.replying}
+              </Button>
+            ))}
+            {!activity.length && !work.inProgress.length && (
+              <p>{!bot ? msg.selectBot : tree.state === 'ready' ? msg.noActive : msg.noStatus}</p>
+            )}
+            {work.completed.slice(0, 2).map((row) => (
+              <p key={row.key}>
+                {botActivityRowTitle(row)} ·{' '}
+                {row.dot === 'done' ? msg.done : row.dot === 'failed' ? msg.failed : msg.ended}
+              </p>
+            ))}
+            <hr />
+            <h2>
+              <Layers />
+              {msg.workspaces}
+            </h2>
+            {workspaceRows.length ? workspaceRows : <p>{msg.noWorkspaces}</p>}
+          </div>
+        </div>
       </div>
-      <h2>{msg.status}</h2>
-      {bot && (
-        <strong>
-          <BotAvatar bot={bot} className="size-16 overflow-hidden rounded-full" />
-          {bot.name}
-        </strong>
-      )}
-      {work.inProgress.map((row) => (
-        <p key={row.key}>
-          {botActivityRowTitle(row)} · {row.dot === 'blocked' ? msg.waiting : msg.working}
-        </p>
-      ))}
-      {activity.map((c) => (
-        <Button key={c.chatId} variant="ghost" disabled={busy} onClick={() => openChat(c.chatId)}>
-          <MessageSquare />
-          <span>{c.title}</span>
-          {c.live === 'needs-you' ? msg.waiting : msg.replying}
-        </Button>
-      ))}
-      {!activity.length && !work.inProgress.length && (
-        <p>{!bot ? msg.selectBot : tree.state === 'ready' ? msg.noActive : msg.noStatus}</p>
-      )}
-      {work.completed.slice(0, 2).map((row) => (
-        <p key={row.key}>
-          {botActivityRowTitle(row)} ·{' '}
-          {row.dot === 'done' ? msg.done : row.dot === 'failed' ? msg.failed : msg.ended}
-        </p>
-      ))}
-      <hr />
-      <h2 tabIndex={-1} ref={workspaceHeading}>
-        <Layers />
-        {msg.workspaces}
-      </h2>
-      {workspaceRows.length ? workspaceRows : <p>{msg.noWorkspaces}</p>}
-    </aside>
+    </section>
   )
 }

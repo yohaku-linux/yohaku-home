@@ -1,12 +1,11 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 export function useHomeLayer({
   open,
   dialog,
   close,
   input,
   panel,
-  setLeft,
-  setRight
+  setLeft
 }: {
   open: boolean
   dialog: HTMLDialogElement
@@ -14,7 +13,6 @@ export function useHomeLayer({
   input: RefObject<HTMLTextAreaElement | null>
   panel: RefObject<HTMLDivElement | null>
   setLeft: (value: boolean) => void
-  setRight: (value: boolean) => void
 }) {
   const composing = useRef(false)
   useLayoutEffect(() => {
@@ -36,10 +34,6 @@ export function useHomeLayer({
     ;(input.current ?? panel.current)?.focus()
     const resize = () => {
       setLeft(innerWidth >= 900)
-      setRight(innerWidth >= 1150)
-    }
-    if (innerWidth < 1150) {
-      setRight(false)
     }
     if (innerWidth < 900) {
       setLeft(false)
@@ -55,23 +49,11 @@ export function useHomeLayer({
         previous.focus({ preventScroll: true })
       }
     }
-  }, [open, dialog, close, input, panel, setLeft, setRight])
+  }, [open, dialog, close, input, panel, setLeft])
   return {
     isComposing: () => composing.current,
     setComposing: (value: boolean) => {
       composing.current = value
     }
   }
-}
-
-export function useWorkspaceHeading() {
-  const heading = useRef<HTMLHeadingElement>(null)
-  const [request, setRequest] = useState(0)
-  useLayoutEffect(() => {
-    if (request > 0 && heading.current) {
-      heading.current.focus()
-      heading.current.scrollIntoView({ block: 'nearest' })
-    }
-  }, [request])
-  return { heading, reveal: () => setRequest((value) => value + 1) }
 }
