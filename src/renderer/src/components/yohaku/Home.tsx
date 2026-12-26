@@ -118,12 +118,15 @@ export default function Home({
     }
     setOwner(next)
     setSelection(null)
-    setChosen(null)
+    if (next !== owner) {
+      setChosen(null)
+    }
     setError('')
     collapse()
   }
   function create() {
-    if (!key) {
+    // An offline recipient still owns its thread and draft.
+    if (owner === null) {
       setOwner('')
     }
     setCreation('new')

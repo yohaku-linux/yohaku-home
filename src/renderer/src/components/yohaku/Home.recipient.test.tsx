@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../shared/bot-types'
+import { useAppStore } from '@/store/index'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
+import { registerSettingsLeaveGuard } from '../settings/page/settings-leave-guard'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import Home from './Home'
 import { botKey } from './home-session'
 
@@ -10,10 +14,13 @@ const catalog = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/bot-catalog', () => ({ useBots: () => catalog.bots }))
 vi.mock('../bots/use-bot-chat-tree', () => ({
-  useBotChatTree: () => ({ chats: [], state: 'ready' })
+  useBotChatTree: () => ({
+    chats: catalog.bots.length ? [{ chatId: 'thread', title: 'Earlier', live: 'idle' }] : [],
+    state: 'ready'
+  })
 }))
 vi.mock('../bots/use-bot-agent-choices', () => ({
-  useBotAgentMenu: () => ({ choices: ['codex'] })
+  useBotAgentMenu: () => ({ choices: ['codex', 'claude'] })
 }))
 vi.mock('../bots/use-bot-activity', () => ({
   useBotActivity: () => ({ inProgress: [], completed: [] })
@@ -32,6 +39,7 @@ vi.mock('../bots/lazy-bot-dialogs', () => ({
     mode: string
   }) => (
     <>
+      <button onClick={onClose}>Cancel creation</button>
       <button onClick={onImport}>Import</button>
       <button
         onClick={() => {
@@ -94,4 +102,68 @@ it('keeps the composer and recipient while settings replace the chat surface', (
   expect(screen.queryByText('プラグイン')).toBeNull()
   expect(screen.getByLabelText('Bot を選択')).toHaveProperty('value', botKey(bot))
   expect(input).toHaveProperty('value', 'keep this')
+})
+
+vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
+  activateAndRevealWorkspace: vi.fn()
+}))
+vi.mock('../native-chat/NativeChatView', () => ({
+  default: ({ sessionId }: { sessionId: string }) => <div>Session {sessionId}</div>
+}))
+vi.mock('../native-chat/session/status/structured-agent-session-status-hooks', () => ({
+  useStructuredAgentSessionActiveAgent: () => null
+}))
+
+it('waits for discard before activating a workspace from settings', async () => {
+  const { activeView, worktreesByRepo } = useAppStore.getState()
+  const row = makeWorktree({
+    id: 'tree',
+    repoId: 'repo',
+    hostId: 'local',
+    displayName: 'Destination'
+  })
+  useAppStore.setState({ activeView: 'settings', worktreesByRepo: { repo: [row] } })
+  const confirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+  const unregister = registerSettingsLeaveGuard(confirm)
+  const navigate = vi.fn()
+  try {
+    render(<Home open close={() => {}} navigate={navigate} />)
+    for (const approved of [false, true]) {
+      fireEvent.click(screen.getByText('設定を変える'))
+      await act(async () => {
+        fireEvent.click(screen.getByText('Destination'))
+      })
+      expect(navigate).toHaveBeenCalledTimes(approved ? 2 : 1)
+      expect(confirm).toHaveBeenCalledTimes(approved ? 2 : 1)
+      expect(activateAndRevealWorkspace).toHaveBeenCalledTimes(approved ? 1 : 0)
+    }
+    expect(activateAndRevealWorkspace).toHaveBeenCalledWith('tree', { executionHostId: 'local' })
+  } finally {
+    unregister()
+    useAppStore.setState({ activeView, worktreesByRepo })
+  }
+})
+
+it('resumes the same thread, draft and AI after cancelling creation while disconnected', async () => {
+  const bot = { hostId: 'local', id: 'sample', name: 'Sample', agent: 'codex' } as const
+  catalog.bots = [bot]
+  const home = () => <Home open close={() => {}} navigate={() => {}} />
+  const view = render(home())
+  fireEvent.change(screen.getByLabelText('メッセージ'), { target: { value: 'pending' } })
+  fireEvent.change(screen.getByLabelText('AI を選択'), { target: { value: 'claude' } })
+  fireEvent.click(screen.getByText('Earlier'))
+  await screen.findByText('Session thread')
+  catalog.bots = []
+  view.rerender(home())
+  fireEvent.click(screen.getByLabelText('設定'))
+  fireEvent.click(screen.getByText('Bot を追加'))
+  fireEvent.click(screen.getByText('Cancel creation'))
+  fireEvent.click(screen.getByText('チャットに戻る'))
+  catalog.bots = [{ ...bot, id: 'other' }, bot]
+  view.rerender(home())
+  expect(screen.getByLabelText('Bot を選択')).toHaveProperty('value', botKey(bot))
+  await screen.findByText('Session thread')
+  fireEvent.click(screen.getByText('新しいチャット'))
+  expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', 'pending')
+  expect(screen.getByLabelText('AI を選択')).toHaveProperty('value', 'claude')
 })

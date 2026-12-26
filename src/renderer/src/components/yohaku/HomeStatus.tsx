@@ -1,3 +1,4 @@
+import { navigateFromRail } from '../app-rail/app-rail-navigation'
 import { activateRailDestination } from '../app-rail/app-rail-destinations'
 import { appStoreActions } from '@/store/actions'
 import { useHomeMessages } from './home-messages'
@@ -55,13 +56,17 @@ export function HomeStatus({
       .filter((f) => !bots.some((b) => b.folderWorkspaceId === f.id))
       .map((f) => getFolderWorkspaceWorktree(f))
   ]
+  function leaveHome(action: () => void) {
+    // Let the underlying Settings page present its own discard confirmation.
+    navigate()
+    navigateFromRail(action)
+  }
   const workspaceRows = spaces.map((w) => (
     <Button
       variant="ghost"
       key={getWorktreeHostIdentity(w)}
       onClick={() => {
-        navigate()
-        activateAndRevealWorkspace(w.id, { executionHostId: w.hostId })
+        leaveHome(() => activateAndRevealWorkspace(w.id, { executionHostId: w.hostId }))
       }}
     >
       <Folder />
@@ -89,9 +94,10 @@ export function HomeStatus({
             <Button
               variant="ghost"
               onClick={() => {
-                navigate()
-                appStoreActions.openSettingsTarget({ pane: 'bots', repoId: null })
-                appStoreActions.openSettingsPage()
+                leaveHome(() => {
+                  appStoreActions.openSettingsTarget({ pane: 'bots', repoId: null })
+                  appStoreActions.openSettingsPage()
+                })
               }}
             >
               <Orbit />
@@ -127,9 +133,10 @@ export function HomeStatus({
                 variant="ghost"
                 key={r.id}
                 onClick={() => {
-                  navigate()
-                  appStoreActions.openSettingsTarget({ pane: 'repo', repoId: r.id })
-                  appStoreActions.openSettingsPage()
+                  leaveHome(() => {
+                    appStoreActions.openSettingsTarget({ pane: 'repo', repoId: r.id })
+                    appStoreActions.openSettingsPage()
+                  })
                 }}
               >
                 <Folder />
