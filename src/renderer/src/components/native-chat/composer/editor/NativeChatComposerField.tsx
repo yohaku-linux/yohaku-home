@@ -1,7 +1,8 @@
 import { NativeChatPromptEditor } from './NativeChatPromptEditor'
 import { notifyNativeChatComposerState } from '../focus/native-chat-composer-mount'
 import type { NativeChatComposerInput } from './native-chat-composer-input'
-import { useCallback, useId, useLayoutEffect, useMemo, useRef } from 'react'
+import { EmbeddedComposerHint, availablePromptSuggestion } from './embedded-composer-context'
+import { useContext, useCallback, useId, useLayoutEffect, useMemo, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { cn } from '@/lib/class-names'
 import { NativeChatComposerMenus } from '../pickers/NativeChatComposerMenus'
@@ -127,7 +128,11 @@ export function NativeChatComposerField({
   })
   const editorSelect = useLatestHandler(onTextareaSelect)
   // An open picker takes Tab first; another mode's hint outranks the suggestion.
-  const suggestion = autocomplete.mode === 'none' ? promptSuggestion : undefined
+  const embeddedHint = useContext(EmbeddedComposerHint)
+  const suggestion =
+    autocomplete.mode === 'none'
+      ? availablePromptSuggestion(embeddedHint, promptSuggestion)
+      : undefined
   const placeholderSuggestion =
     !launchPrompt && !editSession && !goalMode?.active && placeholderHint == null && !disabled
       ? suggestion
@@ -336,6 +341,7 @@ export function NativeChatComposerField({
                             'Describe your goal, define measurable outcomes for best results'
                           )
                         : (placeholderHint ??
+                          embeddedHint ??
                           suggestion ??
                           idleHint ??
                           nativeChatComposerPlaceholder(hasPty, canSend, afterStop, t))

@@ -379,13 +379,6 @@
   font-size: clamp(16px, 1.28vw, 22px);
   min-height: 2.5em;
 }
-[data-yh-chat] {
-  --yh-hint: attr(data-hint);
-  --yh-voice: attr(data-voice);
-}
-[data-yh-chat] .native-chat-composer-card p.is-editor-empty:only-child:before {
-  content: var(--yh-hint);
-}
 [data-yh-chat] [data-composer-control='model'] {
   font-size: 1em;
 }
@@ -423,16 +416,6 @@
 }
 [data-yh-start] article label {
   font-size: 1.08em;
-}
-[data-yh-chat] [data-composer-control='dictation']:has(button:disabled):hover::before {
-  content: var(--yh-voice);
-  position: absolute;
-  inset: auto 1em 4em auto;
-  background: var(--background);
-  color: var(--foreground);
-  padding: 0.5em;
-  z-index: 2;
-  font-size: var(--text-sm);
 }
 [data-yh-chat] .native-chat-empty-state-content:has(.line-clamp-3) {
   background: center / contain no-repeat url('./yohaku-ring.png');
@@ -481,4 +464,18 @@
   [data-yh-start] article > div {
     gap: 0.7em;
   }
+}
+
+[data-yh-voice] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65em 1em;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+[data-yh-voice] span {
+  overflow-wrap: anywhere;
 }

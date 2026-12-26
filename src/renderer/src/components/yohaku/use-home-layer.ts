@@ -14,7 +14,7 @@ export function useHomeLayer({
   panel: RefObject<HTMLDivElement | null>
   setLeft: (value: boolean) => void
 }) {
-  const composing = useRef(false)
+  const composing = useRef<HTMLTextAreaElement | null>(null)
   useLayoutEffect(() => {
     if (!open) {
       return
@@ -24,7 +24,10 @@ export function useHomeLayer({
     document.body.append(dialog)
     const cancel = (e: Event) => {
       e.preventDefault()
-      if (!dialog.querySelector('[data-slot="dialog-content"]') && !composing.current) {
+      if (
+        !dialog.querySelector('[data-slot="dialog-content"]') &&
+        (!composing.current || composing.current !== input.current)
+      ) {
         close()
       }
     }
@@ -44,16 +47,16 @@ export function useHomeLayer({
       dialog.removeEventListener('cancel', cancel)
       dialog.close()
       dialog.remove()
-      composing.current = false
+      composing.current = null
       if (previous instanceof HTMLElement && previous.isConnected) {
         previous.focus({ preventScroll: true })
       }
     }
   }, [open, dialog, close, input, panel, setLeft])
   return {
-    isComposing: () => composing.current,
+    isComposing: () => composing.current !== null && composing.current === input.current,
     setComposing: (value: boolean) => {
-      composing.current = value
+      composing.current = value ? input.current : null
     }
   }
 }

@@ -18,7 +18,15 @@ import {
   writeNativeChatDraftCache
 } from '../native-chat/drafts/native-chat-draft-views'
 import { structuredAgentSessionDraftScopeKey } from '../native-chat/drafts/native-chat-draft-scope'
-import Home from './Home'
+import HomeSurface from './Home'
+import { presentDictationNotice } from '../dictation/dictation-modal-notice'
+import { openVoiceSettings } from '../dictation/dictation-toasts'
+import { startBotSession } from '@/lib/bot-catalog'
+import {
+  EmbeddedComposerHint,
+  availablePromptSuggestion
+} from '../native-chat/composer/editor/embedded-composer-context'
+import { useContext } from 'react'
 import { botKey } from './home-session'
 
 const catalog = vi.hoisted(() => ({
@@ -26,7 +34,7 @@ const catalog = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/bot-catalog', () => ({
   useBots: () => catalog.bots,
-  startBotSession: async () => 'thread'
+  startBotSession: vi.fn(async () => 'thread')
 }))
 vi.mock('../bots/use-bot-chat-tree', () => ({
   useBotChatTree: () => ({
@@ -123,7 +131,14 @@ vi.mock('@/lib/workspace/activation/worktree-activation', () => ({
   activateAndRevealWorkspace: vi.fn()
 }))
 vi.mock('../native-chat/NativeChatView', () => ({
-  default: ({ sessionId }: { sessionId: string }) => <div>Session {sessionId}</div>
+  default: function Chat({ sessionId }: { sessionId: string }) {
+    const hint = useContext(EmbeddedComposerHint)
+    return (
+      <div data-hint={hint} data-suggestion={availablePromptSuggestion(hint, 'hidden completion')}>
+        Session {sessionId}
+      </div>
+    )
+  }
 }))
 vi.mock('../native-chat/session/status/structured-agent-session-status-hooks', () => ({
   useStructuredAgentSessionActiveAgent: () => null
@@ -194,7 +209,12 @@ it('routes dictation to the focused draft and refuses a late transcript after sw
     useAppStore.setState({
       settings: {
         ...(settings ?? getDefaultSettings('fixture')),
-        voice: { ...getDefaultVoiceSettings(), enabled: true, dictationMode: 'toggle' }
+        voice: {
+          ...getDefaultVoiceSettings(),
+          enabled: true,
+          sttModel: 'fixture',
+          dictationMode: 'toggle'
+        }
       },
       dictationState: 'idle'
     })
@@ -240,5 +260,87 @@ it('keeps both drafts when the bot reuses an empty session with unsent text', as
     expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', 'new draft')
   } finally {
     writeNativeChatDraftCache(scope, '')
+  }
+})
+
+function Home(props: React.ComponentProps<typeof HomeSurface>) {
+  return (
+    <TooltipProvider>
+      <HomeSurface {...props} />
+    </TooltipProvider>
+  )
+}
+
+it('keeps the bot hint without a completion while regular chat keeps suggestions', async () => {
+  catalog.bots = [{ hostId: 'local', id: 'a', name: 'Alpha', agent: 'codex' }]
+  render(<Home open close={() => {}} navigate={() => {}} />)
+  fireEvent.click(screen.getByText('Earlier'))
+  const chat = await screen.findByText('Session thread')
+  expect(chat.getAttribute('data-hint')).toBe('Alphaに聞いてみる')
+  expect(chat.hasAttribute('data-suggestion')).toBe(false)
+  expect(availablePromptSuggestion(null, 'visible completion')).toBe('visible completion')
+})
+
+it('ends IME ownership when a disconnected bot replaces the composing textarea', async () => {
+  const bot = { hostId: 'local', id: 'one', name: 'One', agent: 'codex' } as const
+  catalog.bots = [bot]
+  const home = () => <Home open close={() => {}} navigate={() => {}} />
+  const view = render(home())
+  vi.mocked(startBotSession).mockClear().mockRejectedValueOnce(new Error('offline test'))
+  const initial = screen.getByLabelText('メッセージ')
+  fireEvent.compositionStart(initial)
+  fireEvent.change(initial, { target: { value: '変換中' } })
+  fireEvent.keyDown(initial, { key: 'Enter' })
+  expect(startBotSession).not.toHaveBeenCalled()
+  catalog.bots = []
+  view.rerender(home())
+  expect(initial.isConnected).toBe(false)
+  catalog.bots = [bot]
+  view.rerender(home())
+  const next = screen.getByLabelText('メッセージ')
+  fireEvent.change(next, { target: { value: '再接続' } })
+  await act(async () => {
+    fireEvent.keyDown(next, { key: 'Enter' })
+  })
+  expect(startBotSession).toHaveBeenCalledTimes(1)
+})
+
+vi.mock('../dictation/dictation-toasts', () => ({ openVoiceSettings: vi.fn() }))
+
+it('presents missing model, update and failure inside Home and routes to Voice settings', async () => {
+  const { settings, dictationState } = useAppStore.getState()
+  const navigate = vi.fn()
+  catalog.bots = [{ hostId: 'local', id: 'one', name: 'One', agent: 'codex' }]
+  try {
+    useAppStore.setState({
+      settings: {
+        ...(settings ?? getDefaultSettings('fixture')),
+        voice: { ...getDefaultVoiceSettings(), enabled: true, sttModel: '' }
+      },
+      dictationState: 'idle'
+    })
+    const view = render(<Home open close={() => {}} navigate={navigate} />)
+    const input = screen.getByLabelText('メッセージ')
+    fireEvent.change(input, { target: { value: 'keep' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start dictation' }))
+    expect(screen.getByRole('alert').textContent).toContain('未選択')
+    expect(input).toHaveProperty('value', 'keep')
+    fireEvent.click(screen.getByText('Earlier'))
+    await screen.findByText('Session thread')
+    act(() => {
+      presentDictationNotice('updateModel')
+    })
+    expect(screen.getByRole('alert').textContent).toContain('更新')
+    act(() => {
+      presentDictationNotice('voiceFailed')
+    })
+    expect(screen.getByRole('alert').textContent).toContain('失敗')
+    fireEvent.click(screen.getByText('音声設定を開く'))
+    expect(navigate).toHaveBeenCalledOnce()
+    expect(openVoiceSettings).toHaveBeenCalledOnce()
+    view.unmount()
+    expect(presentDictationNotice('voiceFailed')).toBe(false)
+  } finally {
+    useAppStore.setState({ settings, dictationState })
   }
 })

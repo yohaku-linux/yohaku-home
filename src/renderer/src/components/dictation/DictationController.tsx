@@ -1,3 +1,4 @@
+import { presentDictationNotice } from './dictation-modal-notice'
 import { useRef, useCallback, useState } from 'react'
 import { useAppStore } from '@/store'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -143,7 +144,7 @@ export function DictationController() {
       if (preview && keptRef.current?.target?.kind === 'composer') {
         deliverRef.current?.(preview)
       } else if (!sessionRef.current.heardFinalText && getCapturedChunkCount() > 0) {
-        showNoSpeechDetectedToast()
+        presentDictationNotice('noSpeech', showNoSpeechDetectedToast)
       }
       await releaseQueuedSend(
         run,
@@ -172,7 +173,7 @@ export function DictationController() {
         setFailure(kind)
         return
       }
-      showToast()
+      presentDictationNotice('voiceFailed', showToast)
       dispatch({ type: 'ended' })
     },
     [dispatch, interruptCleanup]
@@ -219,12 +220,12 @@ export function DictationController() {
 
     const modelId = voice?.sttModel
     if (!modelId) {
-      showDictationNoModelToast()
+      presentDictationNotice('noModel', showDictationNoModelToast)
       return
     }
 
     if (!voice?.enabled) {
-      showDictationDisabledToast()
+      presentDictationNotice('voiceOff', showDictationDisabledToast)
       return
     }
 
@@ -275,7 +276,7 @@ export function DictationController() {
         },
         onCaptureLost: () => {
           if (isCurrent()) {
-            showMicrophoneDisconnectedToast()
+            presentDictationNotice('micLost', showMicrophoneDisconnectedToast)
             void stopDictation()
           }
         },

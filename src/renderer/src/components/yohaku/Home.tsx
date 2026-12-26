@@ -1,3 +1,5 @@
+import { HomeVoiceNotice } from './HomeVoiceNotice'
+import { EmbeddedComposerHint } from '../native-chat/composer/editor/embedded-composer-context'
 import { useHomeMessages } from './home-messages'
 import { useHomeLayer } from './use-home-layer'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -227,6 +229,7 @@ export default function Home({
         onKeyUp={(e) => e.stopPropagation()}
       >
         <HomeHeader close={close} />
+        <HomeVoiceNotice navigate={navigate} />
         <div data-yh-body="" hidden={managing} inert={managing}>
           {left && (
             <nav>
@@ -272,34 +275,36 @@ export default function Home({
               </footer>
             </nav>
           )}
-          <HomeChat
-            navigation={navigation}
-            left={left}
-            bots={bots}
-            hasUnassignedDraft={Boolean(drafts[''])}
-            bot={bot}
-            busy={busy}
-            choose={choose}
-            create={create}
-            selection={selection}
-            session={session}
-            input={input}
-            draft={draft}
-            onDraft={(text) => {
-              if (!key) {
-                setOwner('')
-              }
-              setDrafts((d) => ({ ...d, [key]: text }))
-            }}
-            isComposing={isComposing}
-            onComposing={setComposing}
-            send={send}
-            notice={setError}
-            agent={agent}
-            onAgent={(agent) => setChosen({ owner: key, agent })}
-            error={error}
-            settings={settings}
-          />
+          <EmbeddedComposerHint value={bot ? msg.ask(bot.name) : msg.enterMessage}>
+            <HomeChat
+              navigation={navigation}
+              left={left}
+              bots={bots}
+              hasUnassignedDraft={Boolean(drafts[''])}
+              bot={bot}
+              busy={busy}
+              choose={choose}
+              create={create}
+              selection={selection}
+              session={session}
+              input={input}
+              draft={draft}
+              onDraft={(text) => {
+                if (!key) {
+                  setOwner('')
+                }
+                setDrafts((d) => ({ ...d, [key]: text }))
+              }}
+              isComposing={isComposing}
+              onComposing={setComposing}
+              send={send}
+              notice={setError}
+              agent={agent}
+              onAgent={(agent) => setChosen({ owner: key, agent })}
+              error={error}
+              settings={settings}
+            />
+          </EmbeddedComposerHint>
         </div>
         {managing && (
           <HomeStatus

@@ -1,7 +1,7 @@
 import { formatAgentTypeLabel } from '../../../../shared/agent-status/presentation/agent-type-label'
 import { useHomeMessages } from './home-messages'
 import { lazy, Suspense, useMemo } from 'react'
-import { ArrowUp, Settings, Mic, Shield, ChevronDown, Plus, SlidersHorizontal } from 'lucide-react'
+import { ArrowUp, Settings, Shield, ChevronDown, Plus, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { botTarget } from '@/lib/bot-hosts'
 import { useBotAgentMenu } from '../bots/use-bot-agent-choices'
@@ -158,11 +158,7 @@ export function HomeChat({
         )}
       </div>
       {selection ? (
-        <div
-          data-yh-chat=""
-          data-voice={msg.voiceOff}
-          data-hint={bot ? msg.ask(bot.name) : msg.enterMessage}
-        >
+        <div data-yh-chat="">
           {error && <p role="alert">{error}</p>}
           {bot && session ? (
             <Conversation
@@ -238,26 +234,14 @@ export function HomeChat({
                     {msg.setAI}
                   </Button>
                 )}
-                {voice.dictationDisabled ? (
-                  <Button
-                    variant="ghost"
-                    aria-label={msg.voiceOff}
-                    title={msg.voiceOff}
-                    disabled={busy}
-                    onClick={() => notice(msg.voiceOff)}
-                  >
-                    <Mic />
-                  </Button>
-                ) : (
-                  <NativeChatDictationButton
-                    disabled={false}
-                    isDictating={voice.isDictating}
-                    isHoldMode={voice.isDictationHoldMode}
-                    onToggle={voice.toggleDictation}
-                    onHoldStart={voice.startHoldDictation}
-                    onHoldEnd={voice.stopHoldDictation}
-                  />
-                )}
+                <NativeChatDictationButton
+                  disabled={voice.dictationDisabled}
+                  isDictating={voice.isDictating}
+                  isHoldMode={voice.isDictationHoldMode}
+                  onToggle={voice.toggleDictation}
+                  onHoldStart={voice.startHoldDictation}
+                  onHoldEnd={voice.stopHoldDictation}
+                />
                 <Button
                   variant="ghost"
                   aria-label={msg.send}
