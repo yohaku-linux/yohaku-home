@@ -439,9 +439,8 @@
   height: min(240px, 34vh);
   filter: brightness(1.012);
 }
-[data-yh-chat]
-  .native-chat-empty-state-content:has(.line-clamp-3)
-  > :is(.native-chat-empty-state-icon, p) {
+[data-yh-chat] .native-chat-empty-state-content:has(.line-clamp-3) > .native-chat-empty-state-icon,
+[data-yh-chat] .native-chat-empty-state-content:has(.line-clamp-3) > p[class] {
   display: none;
 }
 @media (min-width: 1500px) {
