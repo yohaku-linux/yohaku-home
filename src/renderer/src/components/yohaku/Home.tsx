@@ -1,8 +1,8 @@
-import { brand, useHomeMessages } from './home-messages'
+import { useHomeMessages } from './home-messages'
 import { useHomeLayer } from './use-home-layer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Menu, Search, SquarePen, Settings } from 'lucide-react'
+import { Menu, SquarePen, Settings } from 'lucide-react'
 import { PortalContainerContext } from '@/components/ui/portal-container-context'
 import { Button } from '@/components/ui/button'
 import { useBots, startBotSession } from '@/lib/bot-catalog'
@@ -12,7 +12,11 @@ import { LazyBotCreationDialog } from '../bots/lazy-bot-dialogs'
 import { sendStructuredAgentSessionMessage } from '../native-chat/session/structured/delivery/structured-agent-session-message-sender'
 import type { BotAgent } from '../../../../shared/bot-types'
 import { assignHomeDraft, initialHomeOwner, botKey, resolveHomeSession } from './home-session'
-import { Manta } from './Manta'
+import { readNativeChatComposerDraft } from '../native-chat/drafts/native-chat-composer-draft-store'
+import { hydrateNativeChatComposerDrafts } from '../native-chat/drafts/native-chat-composer-draft-load'
+import { writeNativeChatDraftCache } from '../native-chat/drafts/native-chat-draft-views'
+import { structuredAgentSessionDraftScopeKey } from '../native-chat/drafts/native-chat-draft-scope'
+import { useHomeAction, type HomeAction } from './use-home-action'
 import './home.css'
 
 import { HomeChat } from './HomeChat'
@@ -40,7 +44,6 @@ export default function Home({
   }
   const bot = bots.find((b) => botKey(b) === owner) ?? null
   const key = bot ? botKey(bot) : ''
-  const searchInput = useRef<HTMLInputElement>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [chosen, setChosen] = useState<{ owner: string; agent: BotAgent } | null>(null)
   const agent = chosen?.owner === key ? chosen.agent : bot?.agent
@@ -59,7 +62,6 @@ export default function Home({
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
   const [error, setError] = useState('')
-  const [search, setSearch] = useState<string | null>(null)
   const [left, setLeft] = useState(() => innerWidth >= 900)
   const [managing, setManaging] = useState(false)
   const previous = useRef<HTMLElement | null>(null)
@@ -79,10 +81,7 @@ export default function Home({
   }, [open, managing])
   const input = useRef<HTMLTextAreaElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  if (!left && search !== null) {
-    setSearch(null)
-  }
-  const matches = (s: string) => s.toLowerCase().includes(search?.trim().toLowerCase() ?? '')
+  const action = useHomeAction(open && !managing, session, panel, setError, msg.unavailableAction)
   const { isComposing, setComposing } = useHomeLayer({
     open,
     dialog,
@@ -96,11 +95,6 @@ export default function Home({
       input.current?.focus()
     }
   }, [key, open, selection, managing])
-  useEffect(() => {
-    if (open && !managing && left && search !== null) {
-      searchInput.current?.focus()
-    }
-  }, [open, left, search, managing])
   if (!open) {
     return null
   }
@@ -131,8 +125,8 @@ export default function Home({
     }
     setCreation('new')
   }
-  function send() {
-    if (sending.current || isComposing() || !draft.trim()) {
+  function send(control?: HomeAction) {
+    if (sending.current || isComposing() || (!control && !draft.trim())) {
       return
     }
     if (!bot || !agent) {
@@ -153,11 +147,28 @@ export default function Home({
     const text = draft.trim()
     const target = botTarget(bot)
     void startBotSession(bot, { agent })
-      .then((id) => {
-        if (!sendStructuredAgentSessionMessage({ target, sessionId: id, text })) {
+      .then(async (id) => {
+        let keepDraft = false
+        if (control) {
+          // Orca may reuse an empty thread with unsent text or file chips.
+          await hydrateNativeChatComposerDrafts()
+          const scope = structuredAgentSessionDraftScopeKey(id)
+          const existing = readNativeChatComposerDraft(scope)
+          if (draft && (existing.text || existing.images.length)) {
+            keepDraft = true
+            setError(msg.separateDrafts)
+          } else if (draft) {
+            writeNativeChatDraftCache(scope, draft)
+          }
+          if (input.current && !input.current.closest('[inert]')) {
+            action.current = { id, control }
+          }
+        } else if (!sendStructuredAgentSessionMessage({ target, sessionId: id, text })) {
           throw new Error(msg.failedSend)
         }
-        setDrafts((d) => ({ ...d, [key]: '' }))
+        if (!keepDraft) {
+          setDrafts((d) => ({ ...d, [key]: '' }))
+        }
         setOwner(key)
         setSelection({ owner: key, id, fresh: true, agent })
       })
@@ -171,14 +182,13 @@ export default function Home({
     if (!bot || sending.current) {
       return
     }
+    setError('')
     setOwner(key)
-    setSearch(null)
     setSelection({ owner: key, id, agent: bot.agent })
     collapse()
   }
   const settings = () => {
     previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    setSearch(null)
     collapse()
     setManaging(true)
   }
@@ -207,8 +217,6 @@ export default function Home({
             e.preventDefault()
             if (managing) {
               setManaging(false)
-            } else if (left && search !== null) {
-              setSearch(null)
             } else if (innerWidth < 900 && left) {
               collapse()
             } else {
@@ -222,32 +230,13 @@ export default function Home({
         <div data-yh-body="" hidden={managing} inert={managing}>
           {left && (
             <nav>
-              <div>
-                {navigation}
-                <Button
-                  variant="ghost"
-                  aria-label={msg.search}
-                  onClick={() => setSearch(search === null ? '' : null)}
-                >
-                  <Search />
-                </Button>
-              </div>
-              {search !== null && (
-                <input
-                  ref={searchInput}
-                  placeholder={msg.search}
-                  aria-label={msg.historySearch}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              )}
+              <div>{navigation}</div>
               <Button
                 variant="ghost"
                 data-current={!selection}
                 disabled={busy}
                 onClick={() => {
                   choose(key)
-                  setSearch(null)
                   input.current?.focus()
                 }}
               >
@@ -255,39 +244,30 @@ export default function Home({
                 {msg.newChat}
               </Button>
               <h3>{msg.recent}</h3>
-              {chats
-                .filter((c) => matches(c.title))
-                .map((c) => (
-                  <Button
-                    variant="ghost"
-                    key={c.chatId}
-                    disabled={busy}
-                    data-current={selection?.id === c.chatId}
-                    onClick={() => openChat(c.chatId)}
-                  >
-                    <span>{c.title}</span>
-                  </Button>
-                ))}
+              {chats.map((c) => (
+                <Button
+                  variant="ghost"
+                  key={c.chatId}
+                  disabled={busy}
+                  data-current={selection?.id === c.chatId}
+                  onClick={() => openChat(c.chatId)}
+                >
+                  <span>{c.title}</span>
+                </Button>
+              ))}
               {tree.state === 'failed' ? (
                 <Button variant="outline" onClick={tree.retry}>
                   {msg.retry}
                 </Button>
               ) : (
-                !chats.some((c) => matches(c.title)) && (
-                  <p>
-                    {bot && tree.state === 'loading'
-                      ? msg.loading
-                      : search
-                        ? msg.noResults
-                        : msg.noHistory}
-                  </p>
+                !chats.length && (
+                  <p>{bot && tree.state === 'loading' ? msg.loading : msg.noHistory}</p>
                 )
               )}
               <footer>
-                <Manta />
-                {brand.home}
                 <Button variant="ghost" onClick={settings} aria-label={msg.settings}>
                   <Settings />
+                  <span>{msg.settings}</span>
                 </Button>
               </footer>
             </nav>
@@ -314,15 +294,10 @@ export default function Home({
             isComposing={isComposing}
             onComposing={setComposing}
             send={send}
-            search={() => {
-              setLeft(true)
-              setSearch('')
-            }}
+            notice={setError}
             agent={agent}
             onAgent={(agent) => setChosen({ owner: key, agent })}
             error={error}
-            navigate={navigate}
-            close={close}
             settings={settings}
           />
         </div>

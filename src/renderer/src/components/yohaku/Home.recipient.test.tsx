@@ -6,13 +6,28 @@ import { useAppStore } from '@/store/index'
 import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
 import { registerSettingsLeaveGuard } from '../settings/page/settings-leave-guard'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import {
+  getDefaultSettings,
+  getDefaultVoiceSettings
+} from '../../../../shared/orca-profiles/constants'
+import { captureInsertionTarget, insertText } from '../dictation/dictation-insertion-target'
+import { DICTATION_CONTROL_EVENT } from '../dictation/dictation-control-events'
+import {
+  readNativeChatDraftCache,
+  writeNativeChatDraftCache
+} from '../native-chat/drafts/native-chat-draft-views'
+import { structuredAgentSessionDraftScopeKey } from '../native-chat/drafts/native-chat-draft-scope'
 import Home from './Home'
 import { botKey } from './home-session'
 
 const catalog = vi.hoisted(() => ({
   bots: Array<Pick<Bot, 'hostId' | 'id' | 'name' | 'agent'>>()
 }))
-vi.mock('@/lib/bot-catalog', () => ({ useBots: () => catalog.bots }))
+vi.mock('@/lib/bot-catalog', () => ({
+  useBots: () => catalog.bots,
+  startBotSession: async () => 'thread'
+}))
 vi.mock('../bots/use-bot-chat-tree', () => ({
   useBotChatTree: () => ({
     chats: catalog.bots.length ? [{ chatId: 'thread', title: 'Earlier', live: 'idle' }] : [],
@@ -62,7 +77,7 @@ it.each(['new', 'import'])(
     const view = render(app)
     const input = screen.getByLabelText('メッセージ')
     fireEvent.change(input, { target: { value: 'private draft' } })
-    fireEvent.click(screen.getByText('設定を変える'))
+    fireEvent.click(screen.getByLabelText('設定'))
     fireEvent.click(screen.getByText('Bot を追加'))
     if (mode === 'import') {
       fireEvent.click(screen.getByText('Import'))
@@ -81,9 +96,9 @@ it.each(['new', 'import'])(
     view.rerender(<Home open close={() => {}} navigate={() => {}} />)
     expect(recipient).toHaveProperty('value', '')
     fireEvent.change(recipient, { target: { value: botKey(b) } })
-    expect(input).toHaveProperty('value', 'private draft')
+    expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', 'private draft')
     fireEvent.change(recipient, { target: { value: botKey(a) } })
-    expect(input).toHaveProperty('value', '')
+    expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', '')
   }
 )
 
@@ -94,7 +109,7 @@ it('keeps the composer and recipient while settings replace the chat surface', (
   const input = screen.getByLabelText('メッセージ')
   fireEvent.change(input, { target: { value: 'keep this' } })
   expect(screen.queryByText('プラグイン')).toBeNull()
-  fireEvent.click(screen.getByText('設定を変える'))
+  fireEvent.click(screen.getByLabelText('設定'))
   expect(screen.getByText('Bot の管理')).toBeTruthy()
   expect(screen.getByText('ワークスペース')).toBeTruthy()
   expect(screen.getByText('作業状況')).toBeTruthy()
@@ -129,7 +144,7 @@ it('waits for discard before activating a workspace from settings', async () => 
   try {
     render(<Home open close={() => {}} navigate={navigate} />)
     for (const approved of [false, true]) {
-      fireEvent.click(screen.getByText('設定を変える'))
+      fireEvent.click(screen.getByLabelText('設定'))
       await act(async () => {
         fireEvent.click(screen.getByText('Destination'))
       })
@@ -166,4 +181,64 @@ it('resumes the same thread, draft and AI after cancelling creation while discon
   fireEvent.click(screen.getByText('新しいチャット'))
   expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', 'pending')
   expect(screen.getByLabelText('AI を選択')).toHaveProperty('value', 'claude')
+})
+
+it('routes dictation to the focused draft and refuses a late transcript after switching bots', async () => {
+  const { settings, dictationState } = useAppStore.getState()
+  const bot = { hostId: 'local', id: 'one', name: 'One', agent: 'codex' } as const
+  const other = { ...bot, id: 'two', name: 'Two' }
+  catalog.bots = [bot, other]
+  const control = vi.fn()
+  document.addEventListener(DICTATION_CONTROL_EVENT, control)
+  try {
+    useAppStore.setState({
+      settings: {
+        ...(settings ?? getDefaultSettings('fixture')),
+        voice: { ...getDefaultVoiceSettings(), enabled: true, dictationMode: 'toggle' }
+      },
+      dictationState: 'idle'
+    })
+    render(
+      <TooltipProvider>
+        <Home open close={() => {}} navigate={() => {}} />
+      </TooltipProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Start dictation' }))
+    expect(control).toHaveBeenCalledWith(expect.objectContaining({ detail: 'toggle' }))
+    const target = captureInsertionTarget()
+    if (!target) {
+      throw new Error('missing input')
+    }
+    await act(async () => {
+      expect(await insertText('spoken words', target)).toBe(true)
+    })
+    expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', 'spoken words')
+    fireEvent.change(screen.getByLabelText('Bot を選択'), { target: { value: botKey(other) } })
+    expect(await insertText('late', target)).toBe(false)
+    expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', '')
+  } finally {
+    document.removeEventListener(DICTATION_CONTROL_EVENT, control)
+    useAppStore.setState({ settings, dictationState })
+  }
+})
+
+vi.mock('../native-chat/drafts/native-chat-composer-draft-load', () => ({
+  hydrateNativeChatComposerDrafts: async () => {}
+}))
+it('keeps both drafts when the bot reuses an empty session with unsent text', async () => {
+  const scope = structuredAgentSessionDraftScopeKey('thread')
+  catalog.bots = [{ hostId: 'local', id: 'sample', name: 'Sample', agent: 'codex' }]
+  writeNativeChatDraftCache(scope, 'earlier draft', { unsaved: true })
+  try {
+    render(<Home open close={() => {}} navigate={() => {}} />)
+    fireEvent.change(screen.getByLabelText('メッセージ'), { target: { value: 'new draft' } })
+    fireEvent.click(screen.getByLabelText('権限を選択'))
+    await screen.findByText('Session thread')
+    expect(readNativeChatDraftCache(scope)).toBe('earlier draft')
+    expect(screen.getByRole('alert').textContent).toContain('新しいチャット')
+    fireEvent.click(screen.getByText('新しいチャット'))
+    expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', 'new draft')
+  } finally {
+    writeNativeChatDraftCache(scope, '')
+  }
 })

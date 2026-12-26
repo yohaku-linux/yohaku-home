@@ -5,6 +5,7 @@ import { useHomeMessages } from './home-messages'
 import {
   Folder,
   Layers,
+  PanelsTopLeft,
   ArrowUpRight,
   ArrowLeft,
   LayoutGrid,
@@ -124,6 +125,17 @@ export function HomeStatus({
             >
               <Settings />
               {msg.appSettings}
+              <ArrowUpRight />
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                navigate()
+                activateRailDestination('tasks')
+              }}
+            >
+              <PanelsTopLeft />
+              {msg.tasks}
               <ArrowUpRight />
             </Button>
             <hr />

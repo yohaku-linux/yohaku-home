@@ -1,19 +1,14 @@
+import { formatAgentTypeLabel } from '../../../../shared/agent-status/presentation/agent-type-label'
 import { useHomeMessages } from './home-messages'
 import { lazy, Suspense, useMemo } from 'react'
-import {
-  ArrowUp,
-  Settings,
-  RefreshCw,
-  ChevronDown,
-  Plus,
-  SlidersHorizontal,
-  PanelsTopLeft
-} from 'lucide-react'
+import { ArrowUp, Settings, Mic, Shield, ChevronDown, Plus, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { botTarget } from '@/lib/bot-hosts'
 import { useBotAgentMenu } from '../bots/use-bot-agent-choices'
 import { useStructuredAgentSessionActiveAgent } from '../native-chat/session/status/structured-agent-session-status-hooks'
-import { activateRailDestination } from '../app-rail/app-rail-destinations'
+import type { HomeAction } from './use-home-action'
+import { useNativeChatDictation } from '../native-chat/composer/editor/use-native-chat-dictation'
+import { NativeChatDictationButton } from '../native-chat/composer/controls/NativeChatDictationButton'
 import { isBotAgent, type Bot, type BotAgent } from '../../../../shared/bot-types'
 import { structuredAgentSessionTabId } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 import { botKey } from './home-session'
@@ -44,10 +39,12 @@ function Conversation({ bot, id, agent }: { bot: Bot; id: string; agent: BotAgen
 function AgentMenu({
   bot,
   select,
+  busy,
   agent
 }: {
   bot: Bot
   select: (agent: BotAgent) => void
+  busy: boolean
   agent: BotAgent
 }) {
   const msg = useHomeMessages()
@@ -55,8 +52,9 @@ function AgentMenu({
   return (
     <label>
       <SlidersHorizontal />
-      {agent}
+      <span>{formatAgentTypeLabel(agent)}</span> <ChevronDown />
       <select
+        disabled={busy}
         aria-label={msg.pickAI}
         value={agent}
         onChange={(e) => {
@@ -91,12 +89,10 @@ export function HomeChat({
   isComposing,
   onComposing,
   send,
-  search,
+  notice,
   agent,
   onAgent,
   error,
-  navigate,
-  close,
   settings
 }: {
   navigation: React.ReactNode
@@ -115,16 +111,15 @@ export function HomeChat({
   onDraft: (text: string) => void
   isComposing: () => boolean
   onComposing: (value: boolean) => void
-  send: () => void
-  search: () => void
+  notice: (message: string) => void
+  send: (control?: HomeAction) => void
   agent: BotAgent | undefined
   onAgent: (agent: BotAgent) => void
   error: string
-  navigate: () => void
-  close: () => void
   settings: () => void
 }) {
   const msg = useHomeMessages()
+  const voice = useNativeChatDictation(input, busy)
   const key = bot ? botKey(bot) : ''
   return (
     <main>
@@ -163,7 +158,12 @@ export function HomeChat({
         )}
       </div>
       {selection ? (
-        <div data-yh-chat="">
+        <div
+          data-yh-chat=""
+          data-voice={msg.voiceOff}
+          data-hint={bot ? msg.ask(bot.name) : msg.enterMessage}
+        >
+          {error && <p role="alert">{error}</p>}
           {bot && session ? (
             <Conversation
               key={JSON.stringify([key, session])}
@@ -181,9 +181,10 @@ export function HomeChat({
         <section data-yh-start="">
           <div>
             <img src={ring} alt="" />
-            <h1>{msg.greeting}</h1>
+            {error && <p role="alert">{error}</p>}
             <article>
               <textarea
+                key={key}
                 aria-label={msg.messageLabel}
                 ref={input}
                 disabled={busy}
@@ -210,48 +211,63 @@ export function HomeChat({
                 }}
               />
               <div>
-                <Button variant="ghost" onClick={search} aria-label={msg.historySearch}>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => send('attach')}
+                  aria-label={msg.attach}
+                >
                   <Plus />
                 </Button>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => send('permissions')}
+                  aria-label={msg.permissions}
+                >
+                  <Shield />
+                </Button>
                 {bot && agent ? (
-                  <AgentMenu bot={bot} agent={agent} select={onAgent} />
+                  <AgentMenu busy={busy} bot={bot} agent={agent} select={onAgent} />
                 ) : (
-                  <Button variant="ghost" onClick={create}>
+                  <Button
+                    variant="ghost"
+                    onClick={() => (bots.length ? notice(msg.recipient) : create())}
+                  >
                     <SlidersHorizontal />
                     {msg.setAI}
                   </Button>
+                )}
+                {voice.dictationDisabled ? (
+                  <Button
+                    variant="ghost"
+                    aria-label={msg.voiceOff}
+                    title={msg.voiceOff}
+                    disabled={busy}
+                    onClick={() => notice(msg.voiceOff)}
+                  >
+                    <Mic />
+                  </Button>
+                ) : (
+                  <NativeChatDictationButton
+                    disabled={false}
+                    isDictating={voice.isDictating}
+                    isHoldMode={voice.isDictationHoldMode}
+                    onToggle={voice.toggleDictation}
+                    onHoldStart={voice.startHoldDictation}
+                    onHoldEnd={voice.stopHoldDictation}
+                  />
                 )}
                 <Button
                   variant="ghost"
                   aria-label={msg.send}
                   disabled={busy || !draft.trim()}
-                  onClick={send}
+                  onClick={() => send()}
                 >
                   <ArrowUp />
                 </Button>
               </div>
             </article>
-            {error && <p role="alert">{error}</p>}
-            <div data-yh-pills="">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  navigate()
-                  activateRailDestination('tasks')
-                }}
-              >
-                <PanelsTopLeft />
-                {msg.tasks}
-              </Button>
-              <Button variant="outline" onClick={close}>
-                <RefreshCw />
-                {msg.resume}
-              </Button>
-              <Button variant="outline" onClick={settings}>
-                <Settings />
-                {msg.changeSettings}
-              </Button>
-            </div>
           </div>
         </section>
       )}

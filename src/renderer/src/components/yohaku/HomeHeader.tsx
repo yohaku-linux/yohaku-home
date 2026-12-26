@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Layers } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
-import { Manta } from './Manta'
+import ring from './yohaku-ring.png'
 
 function Clock() {
   const [now, setNow] = useState(() => new Date())
@@ -18,7 +18,7 @@ export function HomeHeader({ close }: { close: () => void }) {
   return (
     <header>
       <strong>
-        <Manta />
+        <img src={ring} alt="" />
         {brand.system}
       </strong>
       <Button
