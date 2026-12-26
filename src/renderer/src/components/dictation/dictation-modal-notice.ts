@@ -10,7 +10,7 @@ export type DictationNotice =
 
 type Receiver = {
   notify: (notice: DictationNotice) => void
-  recover: (text: string) => void
+  recover: (recording: number, text: string) => void
   input: { readonly current: HTMLTextAreaElement | null }
 }
 let receiver: Receiver | null = null

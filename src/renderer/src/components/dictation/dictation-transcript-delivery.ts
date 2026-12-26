@@ -1,3 +1,4 @@
+import { trimLandedOverlap } from './dictation-retry-overlap'
 import { currentDictationModal } from './dictation-modal-notice'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
@@ -5,12 +6,16 @@ import { describeClipboardWriteFailure } from '@/lib/clipboard/clipboard-write-f
 import { appendDictationText } from '../../../../shared/speech/dictation/dictation-transcript-spacing'
 import { insertText, type DictationInsertionTarget } from './dictation-insertion-target'
 
+let nextRecoveryId = 0
+
 export type DictationTranscriptDelivery = ((
   text: string,
   target: DictationInsertionTarget | null
 ) => void) & {
   /** Everything this session has typed into its target so far. */
   landedText: () => string
+  /** Exclude finals already delivered to the draft or its manual recovery surface. */
+  retryRemainder: (transcript: string) => { text: string; matched: boolean }
   /** Waits for every final so far to land; false if any required recovery. */
   settled: () => Promise<boolean>
   /** What AI cleanup is holding back, or null when nothing is held. */
@@ -25,6 +30,8 @@ export type DictationTranscriptDelivery = ((
 export function createDictationTranscriptDelivery(hold = false): DictationTranscriptDelivery {
   // Keep the originating surface across a retry, even if the user leaves it meanwhile.
   const recover = currentDictationModal()?.recover
+  const recording = recover ? ++nextRecoveryId : 0
+  let covered = ''
   let lastLanded = ''
   let allLanded = ''
   let missed = ''
@@ -33,6 +40,10 @@ export function createDictationTranscriptDelivery(hold = false): DictationTransc
   let held = ''
   let heldTarget: DictationInsertionTarget | null = null
   const insert = (text: string, target: DictationInsertionTarget | null): void => {
+    // Count each queued final once, in source order even while an insertion is pending.
+    if (recover) {
+      covered = appendDictationText(covered, text)
+    }
     queue = queue.then(async () => {
       const landed = target ? await insertText(text, target, lastLanded).catch(() => false) : false
       if (landed) {
@@ -42,7 +53,7 @@ export function createDictationTranscriptDelivery(hold = false): DictationTransc
       }
       missed = appendDictationText(missed, text)
       if (recover) {
-        recover(text)
+        recover(recording, text)
       } else {
         await copyMissedDictation(missed, target !== null)
       }
@@ -59,6 +70,13 @@ export function createDictationTranscriptDelivery(hold = false): DictationTransc
   }
   return Object.assign(deliver, {
     landedText: () => allLanded,
+    retryRemainder: (transcript: string) => {
+      // Cut only the first copy. A repeated phrase in the new tail is real speech.
+      if (covered && transcript.startsWith(covered)) {
+        return { text: transcript.slice(covered.length).trim(), matched: true }
+      }
+      return trimLandedOverlap(covered || allLanded, transcript)
+    },
     settled: () => queue.then(() => missed === ''),
     held: () => (holding && held ? held : null),
     hold: (): void => {

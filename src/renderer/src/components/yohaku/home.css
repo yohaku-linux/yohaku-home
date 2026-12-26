@@ -466,7 +466,16 @@
   }
 }
 
+[data-yh-recovered] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  width: 100%;
+}
 [data-yh-voice] {
+  max-height: 40vh;
+  overflow-y: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 0.6em;

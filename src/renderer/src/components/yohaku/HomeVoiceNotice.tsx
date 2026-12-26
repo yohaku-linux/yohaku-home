@@ -17,6 +17,9 @@ import {
 } from '../dictation/dictation-control-events'
 import { registerDictationModal, type DictationNotice } from '../dictation/dictation-modal-notice'
 import { useHomeMessages } from './home-messages'
+import { appendDictationText } from '../../../../shared/speech/dictation/dictation-transcript-spacing'
+
+export type RecoveredRecording = { recording: number; text: string }
 
 export function HomeVoiceNotice({
   navigate,
@@ -26,8 +29,8 @@ export function HomeVoiceNotice({
 }: {
   navigate: () => void
   input: RefObject<HTMLTextAreaElement | null>
-  missed: string
-  setMissed: Dispatch<SetStateAction<string>>
+  missed: RecoveredRecording[]
+  setMissed: Dispatch<SetStateAction<RecoveredRecording[]>>
 }) {
   const msg = useHomeMessages()
   const [notice, setNotice] = useState<DictationNotice | null>(null)
@@ -36,7 +39,16 @@ export function HomeVoiceNotice({
     const unregister = registerDictationModal({
       notify: setNotice,
       input,
-      recover: (text) => setMissed((prior) => (prior ? `${prior}\n${text}` : text))
+      recover: (recording, text) =>
+        setMissed((prior) => {
+          const existing = prior.find((item) => item.recording === recording)
+          if (!existing) {
+            return [...prior, { recording, text }]
+          }
+          return prior.map((item) =>
+            item === existing ? { recording, text: appendDictationText(item.text, text) } : item
+          )
+        })
     })
     function clear(event: Event) {
       if (event instanceof CustomEvent && event.detail !== 'stop') {
@@ -50,22 +62,28 @@ export function HomeVoiceNotice({
     }
   }, [input, setMissed])
   const visible = failed ? 'recordingKept' : notice
-  if (!visible && !missed) {
+  if (!visible && !missed.length) {
     return null
   }
   return (
     <div data-yh-voice="" role="alert">
-      {missed && (
-        <>
+      {missed.map(({ recording, text }) => (
+        <div key={recording} data-yh-recovered="">
           <label>
             {msg.recoverTranscript}
-            <textarea readOnly value={missed} onFocus={(event) => event.currentTarget.select()} />
+            <textarea readOnly value={text} onFocus={(event) => event.currentTarget.select()} />
           </label>
-          <Button variant="ghost" aria-label={msg.discardTranscript} onClick={() => setMissed('')}>
+          <Button
+            variant="ghost"
+            aria-label={msg.discardTranscript}
+            onClick={() =>
+              setMissed((prior) => prior.filter((item) => item.recording !== recording))
+            }
+          >
             <X />
           </Button>
-        </>
-      )}
+        </div>
+      ))}
       {visible && (
         <>
           <span>{msg[visible]}</span>

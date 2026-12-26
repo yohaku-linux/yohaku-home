@@ -1,4 +1,4 @@
-import { HomeVoiceNotice } from './HomeVoiceNotice'
+import { HomeVoiceNotice, type RecoveredRecording } from './HomeVoiceNotice'
 import { EmbeddedComposerHint } from '../native-chat/composer/editor/embedded-composer-context'
 import { useHomeMessages } from './home-messages'
 import { useHomeLayer } from './use-home-layer'
@@ -37,7 +37,7 @@ export default function Home({
 }) {
   const msg = useHomeMessages()
   const bots = useBots(open)
-  const [missed, setMissed] = useState('')
+  const [missed, setMissed] = useState<RecoveredRecording[]>([])
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [owner, setOwner] = useState<string | null>(null)
   const [dialog] = useState(() => document.createElement('dialog'))
