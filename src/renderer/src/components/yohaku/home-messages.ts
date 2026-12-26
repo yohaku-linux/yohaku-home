@@ -13,6 +13,9 @@ const ja = {
   noSpeech: '音声を検出できませんでした。',
   micLost: 'マイクが切断されました。',
   recordingKept: '文字起こしに失敗しました。録音は再試行できます。',
+  recoverTranscript:
+    '元の入力欄に挿入できませんでした。下の文をコピーし、宛先を確認して貼り付けてください。',
+  discardTranscript: '未挿入の文を破棄',
   discardAudio: '録音を破棄',
   dismiss: '閉じる',
   voiceSettings: '音声設定を開く',
@@ -71,6 +74,9 @@ const en: typeof ja = {
   voiceFailed: 'Dictation failed. Check microphone access and the speech model.',
   noSpeech: 'No speech detected.',
   micLost: 'Microphone disconnected.',
+  recoverTranscript:
+    'Could not insert into the original field. Copy this text and check the recipient before pasting.',
+  discardTranscript: 'Discard uninserted text',
   recordingKept: 'Transcription failed. You can retry the recording.',
   discardAudio: 'Discard recording',
   dismiss: 'Dismiss',

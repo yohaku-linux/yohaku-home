@@ -230,6 +230,7 @@ export function DictationController() {
     }
 
     const insertionTarget = captureInsertionTarget()
+    const deliver = createDictationTranscriptDelivery(shouldHoldForCleanup())
     const context = captureDictationContext()
     if (!(await readyToRecord(voice)) || !canStartDictation(sessionRef.current.phase)) {
       return
@@ -240,7 +241,6 @@ export function DictationController() {
       return
     }
     const isCurrent = (): boolean => sessionRef.current.run === run
-    const deliver = createDictationTranscriptDelivery(shouldHoldForCleanup())
     const kept = createDictationKeptRecording(insertionTarget, deliver, context)
     deliverRef.current = (text) => deliver(text, kept.target)
     keptRef.current = kept

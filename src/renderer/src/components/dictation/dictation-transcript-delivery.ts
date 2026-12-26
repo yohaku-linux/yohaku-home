@@ -1,3 +1,4 @@
+import { currentDictationModal } from './dictation-modal-notice'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { describeClipboardWriteFailure } from '@/lib/clipboard/clipboard-write-failure'
@@ -10,7 +11,7 @@ export type DictationTranscriptDelivery = ((
 ) => void) & {
   /** Everything this session has typed into its target so far. */
   landedText: () => string
-  /** Waits for every final so far to land; false if any went to the clipboard instead. */
+  /** Waits for every final so far to land; false if any required recovery. */
   settled: () => Promise<boolean>
   /** What AI cleanup is holding back, or null when nothing is held. */
   held: () => string | null
@@ -20,8 +21,10 @@ export type DictationTranscriptDelivery = ((
   hold: () => void
 }
 
-/** One session's finals, inserted in order; text that can't land goes to the clipboard so it isn't lost. With `hold`, finals wait for AI cleanup and land together. */
+/** One session's finals, inserted in order; misses go to the originating modal or the clipboard. With `hold`, finals wait for AI cleanup and land together. */
 export function createDictationTranscriptDelivery(hold = false): DictationTranscriptDelivery {
+  // Keep the originating surface across a retry, even if the user leaves it meanwhile.
+  const recover = currentDictationModal()?.recover
   let lastLanded = ''
   let allLanded = ''
   let missed = ''
@@ -38,7 +41,11 @@ export function createDictationTranscriptDelivery(hold = false): DictationTransc
         return
       }
       missed = appendDictationText(missed, text)
-      await copyMissedDictation(missed, target !== null)
+      if (recover) {
+        recover(text)
+      } else {
+        await copyMissedDictation(missed, target !== null)
+      }
     })
   }
   const deliver = (text: string, target: DictationInsertionTarget | null): void => {

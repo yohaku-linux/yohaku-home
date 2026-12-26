@@ -10,6 +10,7 @@ import {
   showDictationStartErrorToast,
   type DictationFailureKind
 } from './dictation-toasts'
+import { currentDictationModal } from './dictation-modal-notice'
 import { shouldHoldForCleanup } from './use-dictation-cleanup'
 
 /** Sends the failed session's recording through the speech host again, into the same place. */
@@ -34,6 +35,13 @@ export function useDictationRetry({
     const kept = keptRef.current
     if (sessionRef.current.phase !== 'error' || !modelId || !kept || !canRetryDictation(kept)) {
       return
+    }
+    // Keyboard activation moves focus onto Retry. Never refocus a replacement draft.
+    if (
+      kept.target?.kind === 'text' &&
+      kept.target.element === currentDictationModal()?.input.current
+    ) {
+      kept.target.element.focus()
     }
     const { run, sessionId } = dispatch({ type: 'retry' })
     if (sessionId === null) {

@@ -8,7 +8,11 @@ export type DictationNotice =
   | 'micLost'
   | 'recordingKept'
 
-type Receiver = (notice: DictationNotice) => void
+type Receiver = {
+  notify: (notice: DictationNotice) => void
+  recover: (text: string) => void
+  input: { readonly current: HTMLTextAreaElement | null }
+}
 let receiver: Receiver | null = null
 
 export function registerDictationModal(receiverForVisit: Receiver): () => void {
@@ -25,6 +29,10 @@ export function presentDictationNotice(notice: DictationNotice, fallback?: () =>
     fallback?.()
     return false
   }
-  receiver(notice)
+  receiver.notify(notice)
   return true
+}
+
+export function currentDictationModal(): Receiver | null {
+  return receiver
 }

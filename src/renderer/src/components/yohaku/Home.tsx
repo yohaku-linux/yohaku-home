@@ -37,6 +37,7 @@ export default function Home({
 }) {
   const msg = useHomeMessages()
   const bots = useBots(open)
+  const [missed, setMissed] = useState('')
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [owner, setOwner] = useState<string | null>(null)
   const [dialog] = useState(() => document.createElement('dialog'))
@@ -229,7 +230,7 @@ export default function Home({
         onKeyUp={(e) => e.stopPropagation()}
       >
         <HomeHeader close={close} />
-        <HomeVoiceNotice navigate={navigate} />
+        <HomeVoiceNotice navigate={navigate} input={input} missed={missed} setMissed={setMissed} />
         <div data-yh-body="" hidden={managing} inert={managing}>
           {left && (
             <nav>

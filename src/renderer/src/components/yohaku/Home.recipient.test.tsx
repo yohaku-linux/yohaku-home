@@ -11,7 +11,8 @@ import {
   getDefaultSettings,
   getDefaultVoiceSettings
 } from '../../../../shared/orca-profiles/constants'
-import { captureInsertionTarget, insertText } from '../dictation/dictation-insertion-target'
+import { createDictationTranscriptDelivery } from '../dictation/dictation-transcript-delivery'
+import { captureInsertionTarget } from '../dictation/dictation-insertion-target'
 import { DICTATION_CONTROL_EVENT } from '../dictation/dictation-control-events'
 import {
   readNativeChatDraftCache,
@@ -229,12 +230,19 @@ it('routes dictation to the focused draft and refuses a late transcript after sw
     if (!target) {
       throw new Error('missing input')
     }
+    const deliver = createDictationTranscriptDelivery()
     await act(async () => {
-      expect(await insertText('spoken words', target)).toBe(true)
+      deliver('spoken words', target)
+      expect(await deliver.settled()).toBe(true)
     })
     expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', 'spoken words')
     fireEvent.change(screen.getByLabelText('Bot を選択'), { target: { value: botKey(other) } })
-    expect(await insertText('late', target)).toBe(false)
+    await act(async () => {
+      deliver('late', target)
+      expect(await deliver.settled()).toBe(false)
+    })
+    expect(deliver.landedText()).toBe('spoken words')
+    expect(screen.getByDisplayValue('late')).toHaveProperty('readOnly', true)
     expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', '')
   } finally {
     document.removeEventListener(DICTATION_CONTROL_EVENT, control)
