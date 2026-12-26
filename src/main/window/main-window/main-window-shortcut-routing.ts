@@ -1,3 +1,4 @@
+import { isHomeShortcut } from '../../../shared/window-ownership/home-shortcut'
 import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import {
@@ -110,6 +111,9 @@ export function installMainWindowShortcutRouting(args: {
       return
     }
 
+    if (isHomeShortcut(input)) {
+      return
+    }
     if (input.type === 'keyDown' && !app.isPackaged && input.code === 'F12') {
       event.preventDefault()
       if (mainWindow.webContents.isDevToolsOpened()) {

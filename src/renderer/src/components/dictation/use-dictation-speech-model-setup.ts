@@ -1,3 +1,4 @@
+import { presentDictationNotice } from './dictation-modal-notice'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
 import type { VoiceSettings } from '../../../../shared/speech/speech-types'
@@ -72,7 +73,7 @@ export function useDictationSpeechModelSetup(
         return false
       }
       if (target) {
-        if (isIdle()) {
+        if (isIdle() && !presentDictationNotice('updateModel')) {
           setPillAnchor(dictationPillAnchorFor(captureInsertionTarget()))
           setSetupTarget(target)
         }

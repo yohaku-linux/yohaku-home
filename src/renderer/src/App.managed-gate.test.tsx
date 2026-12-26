@@ -20,6 +20,8 @@ vi.mock('./hooks/app-commands/use-global-keybindings', () => ({
   }
 }))
 
+vi.mock('./components/yohaku/Home', () => ({ default: () => null }))
+
 vi.mock('./components/orca-profiles/ManagedSignInGate', () => ({
   ManagedSignInGate: () => <div data-testid="managed-signin-gate-stub" />
 }))
@@ -201,6 +203,14 @@ describe('App global keybindings behind ManagedSignInGate', () => {
           }
         }
       })
+    })
+    // The signed-in shell starts behind Home. Its shortcuts stay suspended until Home closes.
+    expect(keybindingMountSpy).not.toHaveBeenCalled()
+    expect(mountOrder).toEqual(['workspace-shell', 'last-sibling'])
+    act(() => {
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { code: 'F12', ctrlKey: true, shiftKey: true })
+      )
     })
     expect(keybindingMountSpy).toHaveBeenCalledTimes(1)
     expect(keybindingUnmountSpy).not.toHaveBeenCalled()

@@ -5,7 +5,6 @@ import {
 import type { DictationContext } from '../../../../shared/speech/speech-types'
 import type { DictationInsertionTarget } from './dictation-insertion-target'
 import type { DictationTranscriptDelivery } from './dictation-transcript-delivery'
-import { trimLandedOverlap } from './dictation-retry-overlap'
 import { appendDictationText } from '../../../../shared/speech/dictation/dictation-transcript-spacing'
 import { showRetryOverlapUnmatchedToast } from './dictation-toasts'
 
@@ -91,10 +90,9 @@ function* joinIntoBlocks(chunks: Float32Array[]): Generator<Float32Array> {
   }
 }
 
-// The retry repeats words that landed before the failure; only what follows them is typed.
+// A retry covers the whole recording, including any finals offered for manual recovery.
 function insertAfterLanded(recording: DictationKeptRecording, retried: string[]): void {
-  const { text, matched } = trimLandedOverlap(
-    recording.deliver.landedText(),
+  const { text, matched } = recording.deliver.retryRemainder(
     retried.reduce(appendDictationText, '')
   )
   if (text) {

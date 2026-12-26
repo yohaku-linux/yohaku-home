@@ -1,3 +1,4 @@
+import { presentDictationNotice } from './dictation-modal-notice'
 import { useRef, useCallback, useState } from 'react'
 import { useAppStore } from '@/store'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -143,7 +144,7 @@ export function DictationController() {
       if (preview && keptRef.current?.target?.kind === 'composer') {
         deliverRef.current?.(preview)
       } else if (!sessionRef.current.heardFinalText && getCapturedChunkCount() > 0) {
-        showNoSpeechDetectedToast()
+        presentDictationNotice('noSpeech', showNoSpeechDetectedToast)
       }
       await releaseQueuedSend(
         run,
@@ -172,7 +173,7 @@ export function DictationController() {
         setFailure(kind)
         return
       }
-      showToast()
+      presentDictationNotice('voiceFailed', showToast)
       dispatch({ type: 'ended' })
     },
     [dispatch, interruptCleanup]
@@ -219,16 +220,17 @@ export function DictationController() {
 
     const modelId = voice?.sttModel
     if (!modelId) {
-      showDictationNoModelToast()
+      presentDictationNotice('noModel', showDictationNoModelToast)
       return
     }
 
     if (!voice?.enabled) {
-      showDictationDisabledToast()
+      presentDictationNotice('voiceOff', showDictationDisabledToast)
       return
     }
 
     const insertionTarget = captureInsertionTarget()
+    const deliver = createDictationTranscriptDelivery(shouldHoldForCleanup())
     const context = captureDictationContext()
     if (!(await readyToRecord(voice)) || !canStartDictation(sessionRef.current.phase)) {
       return
@@ -239,7 +241,6 @@ export function DictationController() {
       return
     }
     const isCurrent = (): boolean => sessionRef.current.run === run
-    const deliver = createDictationTranscriptDelivery(shouldHoldForCleanup())
     const kept = createDictationKeptRecording(insertionTarget, deliver, context)
     deliverRef.current = (text) => deliver(text, kept.target)
     keptRef.current = kept
@@ -275,7 +276,7 @@ export function DictationController() {
         },
         onCaptureLost: () => {
           if (isCurrent()) {
-            showMicrophoneDisconnectedToast()
+            presentDictationNotice('micLost', showMicrophoneDisconnectedToast)
             void stopDictation()
           }
         },

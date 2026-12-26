@@ -1,4 +1,6 @@
-import { useCallback, useState, type RefObject } from 'react'
+import { EmbeddedComposerHint } from './embedded-composer-context'
+import { presentDictationNotice } from '../../../dictation/dictation-modal-notice'
+import { useContext, useCallback, useState, type RefObject } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { dispatchDictationControl } from '../../../dictation/dictation-control-events'
 
@@ -21,16 +23,22 @@ export function useNativeChatDictation(
     dictationState === 'starting' ||
     dictationState === 'listening' ||
     dictationState === 'stopping'
-  const dictationDisabled = !isDictating && (disabled || voiceSettings?.enabled !== true)
+  const embedded = useContext(EmbeddedComposerHint) !== null
+  const setup =
+    embedded && !isDictating && !disabled && (!voiceSettings?.enabled || !voiceSettings.sttModel)
+  const dictationDisabled =
+    !isDictating && (disabled || (!embedded && voiceSettings?.enabled !== true))
   const focusForDictation = useCallback(() => textareaRef.current?.focus(), [textareaRef])
   const toggleDictation = useCallback(() => {
-    if (isDictating) {
+    if (setup) {
+      presentDictationNotice(voiceSettings?.enabled ? 'noModel' : 'voiceOff')
+    } else if (isDictating) {
       dispatchDictationControl('stop')
     } else if (!dictationDisabled) {
       focusForDictation()
       dispatchDictationControl('toggle')
     }
-  }, [dictationDisabled, focusForDictation, isDictating])
+  }, [dictationDisabled, focusForDictation, isDictating, setup, voiceSettings?.enabled])
   const startHoldDictation = useCallback(() => {
     if (disabled || dictationDisabled || isDictating) {
       return
@@ -46,7 +54,7 @@ export function useNativeChatDictation(
   return {
     dictationDisabled,
     isDictating,
-    isDictationHoldMode: voiceSettings?.dictationMode === 'hold',
+    isDictationHoldMode: !setup && voiceSettings?.dictationMode === 'hold',
     toggleDictation,
     startHoldDictation,
     stopHoldDictation

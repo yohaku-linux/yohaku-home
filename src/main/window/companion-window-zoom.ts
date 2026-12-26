@@ -1,3 +1,4 @@
+import { routeSecondaryHomeShortcut } from './secondary-home-shortcut'
 import type { BrowserWindow } from 'electron'
 import {
   stepUIZoomLevel,
@@ -32,6 +33,10 @@ export function installCompanionWindowZoom(
   window.webContents.on('before-input-event', (event, input) => {
     // An earlier listener (the popout's Cmd+V paste) already took this input.
     if (event.defaultPrevented || input.type !== 'keyDown') {
+      return
+    }
+    if (routeSecondaryHomeShortcut(window, input)) {
+      event.preventDefault()
       return
     }
     const direction = resolveZoomShortcutDirection(input, getKeybindings?.())
