@@ -393,6 +393,9 @@
 }
 [data-yh-chat] {
   width: min(100%, 1100px);
-  --chat-content-max-width: 60rem;
   margin-inline: auto;
+}
+/* The chat surface sets its measure inline. Match the Home composer only here. */
+[data-yh-chat] .native-chat-appearance {
+  --chat-content-max-width: 60rem !important;
 }
