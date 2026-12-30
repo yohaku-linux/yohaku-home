@@ -32,6 +32,7 @@ export function useHomeShortcut(primary: boolean, enabled: boolean) {
     }
     function toggle(event: KeyboardEvent) {
       if (
+        'yohakuDesktop' in window ||
         !isHomeShortcut({
           code: event.code,
           control: event.ctrlKey,

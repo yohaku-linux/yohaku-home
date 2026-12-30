@@ -46,6 +46,7 @@ vi.mock('../bots/use-bot-chat-tree', () => ({
 vi.mock('../bots/use-bot-agent-choices', () => ({
   useBotAgentMenu: () => ({ choices: ['codex', 'claude'] })
 }))
+vi.mock('../bots/items/use-bot-items', () => ({ useBotItems: () => ({ read: null }) }))
 vi.mock('../bots/use-bot-activity', () => ({
   useBotActivity: () => ({ inProgress: [], completed: [] })
 }))
@@ -182,6 +183,7 @@ it('resumes the same thread, draft and AI after cancelling creation while discon
   const view = render(home())
   fireEvent.change(screen.getByLabelText('メッセージ'), { target: { value: 'pending' } })
   fireEvent.change(screen.getByLabelText('AI を選択'), { target: { value: 'claude' } })
+  fireEvent.click(screen.getByLabelText('最近のチャット'))
   fireEvent.click(screen.getByText('Earlier'))
   await screen.findByText('Session thread')
   catalog.bots = []
@@ -194,7 +196,7 @@ it('resumes the same thread, draft and AI after cancelling creation while discon
   view.rerender(home())
   expect(screen.getByLabelText('Bot を選択')).toHaveProperty('value', botKey(bot))
   await screen.findByText('Session thread')
-  fireEvent.click(screen.getByText('新しいチャット'))
+  fireEvent.click(screen.getByLabelText('新しいチャット'))
   expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', 'pending')
   expect(screen.getByLabelText('AI を選択')).toHaveProperty('value', 'claude')
 })
@@ -275,7 +277,7 @@ it('keeps both drafts when the bot reuses an empty session with unsent text', as
     await screen.findByText('Session thread')
     expect(readNativeChatDraftCache(scope)).toBe('earlier draft')
     expect(screen.getByRole('alert').textContent).toContain('新しいチャット')
-    fireEvent.click(screen.getByText('新しいチャット'))
+    fireEvent.click(screen.getByLabelText('新しいチャット'))
     expect(screen.getByLabelText('メッセージ')).toHaveProperty('value', 'new draft')
   } finally {
     writeNativeChatDraftCache(scope, '')
@@ -293,6 +295,7 @@ function Home(props: React.ComponentProps<typeof HomeSurface>) {
 it('keeps the bot hint without a completion while regular chat keeps suggestions', async () => {
   catalog.bots = [{ hostId: 'local', id: 'a', name: 'Alpha', agent: 'codex' }]
   render(<Home open close={() => {}} navigate={() => {}} />)
+  fireEvent.click(screen.getByLabelText('最近のチャット'))
   fireEvent.click(screen.getByText('Earlier'))
   const chat = await screen.findByText('Session thread')
   expect(chat.getAttribute('data-hint')).toBe('Alphaに聞いてみる')
@@ -344,6 +347,7 @@ it('presents missing model, update and failure inside Home and routes to Voice s
     fireEvent.click(screen.getByRole('button', { name: 'Start dictation' }))
     expect(screen.getByRole('alert').textContent).toContain('未選択')
     expect(input).toHaveProperty('value', 'keep')
+    fireEvent.click(screen.getByLabelText('最近のチャット'))
     fireEvent.click(screen.getByText('Earlier'))
     await screen.findByText('Session thread')
     act(() => {

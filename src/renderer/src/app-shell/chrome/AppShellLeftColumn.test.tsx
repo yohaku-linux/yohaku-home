@@ -119,3 +119,21 @@ it('keeps the list instance across rail flag flips while the header is mounted',
     useAppStore.setState(initial, true)
   }
 })
+
+it.each([true, false])(
+  'keeps the saved list preference (%s) across temporary overlay toggles',
+  (sidebarOpen) => {
+    const container = start({ ...ACTIVE_WORKSPACE, sidebarOpen })
+    const list = container.querySelector('[data-left-column-list]')
+    const { setSidebarOverlayOpen, toggleSidebar } = useAppStore.getState()
+    act(() => setSidebarOverlayOpen(false))
+    expect(list?.classList.contains('hidden')).toBe(true)
+    act(() => toggleSidebar())
+    expect(list?.classList.contains('absolute')).toBe(true)
+    expect(useAppStore.getState().sidebarOpen).toBe(sidebarOpen)
+    act(() => setSidebarOverlayOpen(null))
+    expect(list?.classList.contains('absolute')).toBe(false)
+    expect(list?.classList.contains('w-0')).toBe(!sidebarOpen)
+    expect(mounts).toBe(1)
+  }
+)

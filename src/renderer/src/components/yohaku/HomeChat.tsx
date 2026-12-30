@@ -72,7 +72,6 @@ function AgentMenu({
 }
 
 export function HomeChat({
-  navigation,
   left,
   hasUnassignedDraft,
   bots,
@@ -95,7 +94,6 @@ export function HomeChat({
   error,
   settings
 }: {
-  navigation: React.ReactNode
   left: boolean
   hasUnassignedDraft: boolean
   bots: readonly Bot[]
@@ -123,8 +121,7 @@ export function HomeChat({
   const key = bot ? botKey(bot) : ''
   return (
     <main>
-      <div data-yh-tools="">
-        {!left && navigation}
+      <div data-yh-tools="" data-assigned={!!bot && left && !hasUnassignedDraft}>
         {bots.length ? (
           <label>
             {bot?.name ?? msg.pickBot}

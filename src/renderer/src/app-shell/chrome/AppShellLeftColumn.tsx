@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Fragment } from 'react'
 import type React from 'react'
 import type { AppChromeLayout } from './use-app-chrome-layout'
@@ -34,6 +35,7 @@ export function AppShellLeftColumn({
   rail: React.ReactNode
   list: React.ReactNode
 }): React.JSX.Element {
+  const overlay = useAppStoreKey('sidebarOverlayOpen')
   const railOn = layout.appRailVisible
   const { shouldMount, isFloating } = layout.leftTitlebarChromeLayout
   const listInColumn = layout.showSidebar && (railOn || shouldMount)
@@ -103,16 +105,20 @@ export function AppShellLeftColumn({
             // Rail-on only, so the flag-off DOM stays exactly the plain layout.
             data-left-column-list={railOn ? '' : undefined}
             className={
-              railOn
-                ? `flex min-h-0 shrink-0${
-                    layout.sidebarOpen
-                      ? ' mt-(--app-header-height)'
-                      : layout.listHiddenByRailPage
-                        ? ' w-0 overflow-hidden'
-                        : ' w-0'
-                  }`
-                : // The list fills the column, which grows past the saved width when the header needs more room.
-                  'flex min-h-0 flex-1 *:grow'
+              overlay != null
+                ? overlay
+                  ? 'absolute top-(--app-header-height) bottom-0 left-full z-30 flex bg-background shadow-lg'
+                  : 'hidden'
+                : railOn
+                  ? `flex min-h-0 shrink-0${
+                      layout.sidebarOpen
+                        ? ' mt-(--app-header-height)'
+                        : layout.listHiddenByRailPage
+                          ? ' w-0 overflow-hidden'
+                          : ' w-0'
+                    }`
+                  : // The list fills the column, which grows past the saved width when the header needs more room.
+                    'flex min-h-0 flex-1 *:grow'
             }
           >
             {list}

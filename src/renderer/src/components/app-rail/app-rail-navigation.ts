@@ -111,7 +111,9 @@ export function activateListRailItem(store: RailNavigationStore, item: ListRailI
   }
   returnToTerminalView(store)
   getState().setSidebarBody(listRailItemBody(item))
-  if (!getState().sidebarOpen) {
+  if (getState().sidebarOverlayOpen != null) {
+    getState().setSidebarOverlayOpen(true)
+  } else if (!getState().sidebarOpen) {
     getState().setSidebarOpen(true)
   }
 }
