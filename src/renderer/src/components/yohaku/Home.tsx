@@ -2,7 +2,7 @@ import { useHomeItemsLayout } from './use-home-items-layout'
 import { HomeNav, HomePanel, showBot } from './HomeNavigation'
 import { HomeVoiceNotice, type RecoveredRecording } from './HomeVoiceNotice'
 import { EmbeddedComposerHint } from '../native-chat/composer/editor/embedded-composer-context'
-import { useHomeMessages } from './home-messages'
+import { brand, useHomeMessages } from './home-messages'
 import { useHomeLayer, useHomeFocus } from './use-home-layer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -90,7 +90,7 @@ export default function Home({
   const [error, setError] = useState('')
   const [left, setLeft] = useState(() => innerWidth >= 900)
   const [managing, setManaging] = useState(false)
-  const { previous, back, input, panel } = useHomeFocus(open, managing)
+  const { rememberFocus, back, input, panel } = useHomeFocus(open, managing)
   const action = useHomeAction(open && !managing, session, panel, setError, msg.unavailableAction)
   const { isComposing, setComposing } = useHomeLayer({
     open,
@@ -112,7 +112,7 @@ export default function Home({
         variant="outline"
         onClick={() => window.dispatchEvent(new Event('yohaku-home'))}
       >
-        Yohaku Home
+        {brand.home}
       </Button>
     ) : null
   }
@@ -241,7 +241,7 @@ export default function Home({
   }
   const settings = () => {
     setPanelMode(null)
-    previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    rememberFocus()
     collapse()
     setManaging(true)
   }

@@ -79,5 +79,8 @@ export function useHomeFocus(open: boolean, managing: boolean) {
   }, [open, managing])
   const input = useRef<HTMLTextAreaElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  return { previous, back, input, panel }
+  function rememberFocus() {
+    previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }
+  return { rememberFocus, back, input, panel }
 }
