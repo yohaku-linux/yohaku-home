@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { listenDesktop } from './yohaku-socket'
@@ -9,14 +9,19 @@ import { botGroupCompletedReply } from '../shared/bots/bot-group'
 import { mintAgentSessionOperationId } from './runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { sendAgentTurn } from './runtime/orchestration/turn-delivery/send-agent-turn'
 
-export function startDesktop(runtime: OrcaRuntimeService, path: string, profile: string) {
+export async function startDesktop(runtime: OrcaRuntimeService, path: string, profile: string) {
   const pin = join(profile, 'yohaku-desktop-bot')
   let pending: { session: string; operationId: string } | undefined
   let last: { session: string; answer: string; updatedAt: number | undefined } | undefined
-  const server = listenDesktop(path, async (text) => {
+  const server = await listenDesktop(path, async (text) => {
     runtime.bots.assertEnabled()
     const bots = runtime.bots.list()
-    const id = existsSync(pin) ? readFileSync(pin, 'utf8') : null
+    const id = await readFile(pin, 'utf8').catch((error: unknown) => {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+        return null
+      }
+      throw error
+    })
     const matches = bots.filter((b) => (id === null ? b.name === 'まんたすけ' : b.id === id))
     const bot = matches[0]
     if (matches.length !== 1 || !bot || bot.paused) {
@@ -24,7 +29,7 @@ export function startDesktop(runtime: OrcaRuntimeService, path: string, profile:
     }
     const botId = bot.id
     if (id === null) {
-      writeFileSync(pin, botId, { flag: 'wx', mode: 0o600 })
+      await writeFile(pin, botId, { flag: 'wx', mode: 0o600 })
     }
     const host = await requireStructuredHost(runtime)
     return runtimeBotChats(runtime).withChat(botId, 'owner', async (conversationId) => {

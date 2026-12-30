@@ -1,4 +1,5 @@
-import { chmodSync, lstatSync, mkdirSync, realpathSync } from 'node:fs'
+import { once } from 'node:events'
+import { chmod, lstat, mkdir, realpath } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
@@ -31,24 +32,29 @@ function parse(line: Buffer): string | undefined {
   throw new Error('invalid_request')
 }
 
-export function listenDesktop(path: string, handle: (text?: string) => Promise<Result>) {
+export async function listenDesktop(path: string, handle: (text?: string) => Promise<Result>) {
   const dir = dirname(path)
   if (!isAbsolute(path) || resolve(path) !== path || Buffer.byteLength(path) > 107) {
     throw new Error('invalid_path')
   }
-  mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const stat = lstatSync(dir)
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  const stat = await lstat(dir)
   if (
     !stat.isDirectory() ||
-    realpathSync(dir) !== dir ||
+    (await realpath(dir)) !== dir ||
     stat.uid !== process.getuid?.() ||
     (stat.mode & 0o777) !== 0o700
   ) {
     throw new Error('unsafe_directory')
   }
+  let ready = false
   let active = false
   const server = createServer({ allowHalfOpen: true }, (socket) => {
     socket.on('error', () => socket.destroy())
+    if (!ready) {
+      socket.destroy()
+      return
+    }
     socket.setTimeout(10000, () => socket.destroy())
     const finish = (result: Result) => {
       socket.end(`${JSON.stringify({ v: 1, ok: !('error' in result), ...result })}\n`, () =>
@@ -97,12 +103,14 @@ export function listenDesktop(path: string, handle: (text?: string) => Promise<R
   server.maxConnections = 16
   server.on('error', () => console.warn('[Yohaku] desktop socket unavailable'))
   // Never unlink another listener, even if the address appears stale.
-  server.listen(path, () => {
-    try {
-      chmodSync(path, 0o600)
-    } catch {
-      server.close()
-    }
-  })
+  server.listen(path)
+  await once(server, 'listening')
+  try {
+    await chmod(path, 0o600)
+    ready = true
+  } catch (error) {
+    server.close()
+    throw error
+  }
   return server
 }
