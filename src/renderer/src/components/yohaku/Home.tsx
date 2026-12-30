@@ -1,13 +1,15 @@
+import { useHomeItemsLayout } from './use-home-items-layout'
+import { HomeNav, HomePanel, showBot } from './HomeNavigation'
 import { HomeVoiceNotice, type RecoveredRecording } from './HomeVoiceNotice'
 import { EmbeddedComposerHint } from '../native-chat/composer/editor/embedded-composer-context'
 import { useHomeMessages } from './home-messages'
-import { useHomeLayer } from './use-home-layer'
+import { useHomeLayer, useHomeFocus } from './use-home-layer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Menu, SquarePen, Settings } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { PortalContainerContext } from '@/components/ui/portal-container-context'
 import { Button } from '@/components/ui/button'
-import { useBots, startBotSession } from '@/lib/bot-catalog'
+import { useBots, startBotSession, openBotChat } from '@/lib/bot-catalog'
 import { botTarget } from '@/lib/bot-hosts'
 import { useBotChatTree } from '../bots/use-bot-chat-tree'
 import { LazyBotCreationDialog } from '../bots/lazy-bot-dialogs'
@@ -35,6 +37,7 @@ export default function Home({
   close: () => void
   navigate: () => void
 }) {
+  const trackItems = useHomeItemsLayout(open)
   const msg = useHomeMessages()
   const bots = useBots(open)
   const [missed, setMissed] = useState<RecoveredRecording[]>([])
@@ -55,7 +58,27 @@ export default function Home({
     () => tree.chats.filter((c) => !c.run && !c.person && !c.homeOf),
     [tree.chats]
   )
-  const session = resolveHomeSession(key, selection, tree.chats)
+  const [panelMode, setPanelMode] = useState<'history' | 'activity' | null>(null)
+  const [tabs, setTabs] = useState<Record<string, string[]>>({})
+  const [newDraft, setNewDraft] = useState(false)
+  const home = chats.find((c) => c.origin === 'home' && !c.closed)
+  const current =
+    selection ??
+    (!newDraft && bot && home ? { owner: key, id: home.chatId, agent: bot.agent } : null)
+  const session = resolveHomeSession(key, current, tree.chats)
+  const visibleTabs = (tabs[key] ?? []).flatMap((id) =>
+    chats.filter((c) => c.chatId === id && id !== home?.chatId)
+  )
+  useEffect(() => {
+    if (open) {
+      dialog
+        .querySelector('[data-yh-tabs] [data-current=true]')
+        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    }
+  }, [open, dialog, current?.id, visibleTabs.length])
+  function remember(id: string) {
+    setTabs((all) => ({ ...all, [key]: [...new Set([...(all[key] ?? []), id])] }))
+  }
   if (selection?.fresh && selection.owner === key && chats.some((c) => c.chatId === selection.id)) {
     setSelection({ ...selection, fresh: false })
   }
@@ -67,23 +90,7 @@ export default function Home({
   const [error, setError] = useState('')
   const [left, setLeft] = useState(() => innerWidth >= 900)
   const [managing, setManaging] = useState(false)
-  const previous = useRef<HTMLElement | null>(null)
-  const back = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (open && managing) {
-      back.current?.focus()
-    } else if (open && previous.current) {
-      const target = previous.current
-      previous.current = null
-      if (target.isConnected) {
-        target.focus()
-      } else {
-        ;(input.current ?? panel.current)?.focus()
-      }
-    }
-  }, [open, managing])
-  const input = useRef<HTMLTextAreaElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
+  const { previous, back, input, panel } = useHomeFocus(open, managing)
   const action = useHomeAction(open && !managing, session, panel, setError, msg.unavailableAction)
   const { isComposing, setComposing } = useHomeLayer({
     open,
@@ -94,12 +101,20 @@ export default function Home({
     setLeft
   })
   useEffect(() => {
-    if (open && !managing && !selection) {
+    if (open && !managing && !current?.id) {
       input.current?.focus()
     }
-  }, [key, open, selection, managing])
+  }, [key, open, current?.id, managing, input])
   if (!open) {
-    return null
+    return 'yohakuDesktop' in window ? (
+      <Button
+        className="fixed bottom-2 left-2 z-50"
+        variant="outline"
+        onClick={() => window.dispatchEvent(new Event('yohaku-home'))}
+      >
+        Yohaku Home
+      </Button>
+    ) : null
   }
   function collapse() {
     if (innerWidth < 900) {
@@ -114,6 +129,8 @@ export default function Home({
       setDrafts((d) => assignHomeDraft(d, next))
     }
     setOwner(next)
+    setPanelMode(null)
+    setNewDraft(Boolean(!key && draft && next))
     setSelection(null)
     if (next !== owner) {
       setChosen(null)
@@ -173,6 +190,7 @@ export default function Home({
           setDrafts((d) => ({ ...d, [key]: '' }))
         }
         setOwner(key)
+        remember(id)
         setSelection({ owner: key, id, fresh: true, agent })
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : msg.failedStart))
@@ -187,10 +205,42 @@ export default function Home({
     }
     setError('')
     setOwner(key)
+    setPanelMode(null)
+    if (id !== home?.chatId) {
+      remember(id)
+    }
     setSelection({ owner: key, id, agent: bot.agent })
     collapse()
   }
+  function openTab(id: string | null) {
+    if (sending.current) {
+      return
+    }
+    setPanelMode(null)
+    if (id === null) {
+      choose(key)
+      setNewDraft(true)
+    } else if (id !== 'home') {
+      openChat(id)
+    } else if (home) {
+      choose(key)
+    } else if (bot) {
+      sending.current = true
+      setBusy(true)
+      void openBotChat(bot)
+        .then((id) => {
+          setNewDraft(false)
+          setSelection({ owner: key, id, agent: bot.agent, fresh: true })
+        })
+        .catch(() => setError(msg.failedStart))
+        .finally(() => {
+          sending.current = false
+          setBusy(false)
+        })
+    }
+  }
   const settings = () => {
+    setPanelMode(null)
     previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     collapse()
     setManaging(true)
@@ -208,7 +258,7 @@ export default function Home({
     <PortalContainerContext value={dialog}>
       <div
         data-yh=""
-        className="light"
+
         tabIndex={-1}
         ref={panel}
         onKeyDown={(e) => {
@@ -220,6 +270,8 @@ export default function Home({
             e.preventDefault()
             if (managing) {
               setManaging(false)
+            } else if (panelMode) {
+              setPanelMode(null)
             } else if (innerWidth < 900 && left) {
               collapse()
             } else {
@@ -229,56 +281,49 @@ export default function Home({
         }}
         onKeyUp={(e) => e.stopPropagation()}
       >
-        <HomeHeader close={close} />
+        <HomeHeader
+          close={close}
+          bot={bot}
+          tabs={visibleTabs}
+          selected={current?.id === home?.chatId && current ? 'home' : (current?.id ?? null)}
+          open={openTab}
+          remove={(id) => {
+            setTabs((all) => ({ ...all, [key]: (all[key] ?? []).filter((entry) => entry !== id) }))
+            if (current?.id === id) {
+              choose(key)
+            }
+          }}
+          history={() => setPanelMode(panelMode === 'history' ? null : 'history')}
+          items={() => showBot(navigate, bot, false, undefined, trackItems)}
+          settings={() => showBot(navigate, bot, true)}
+          busy={busy}
+          left={left}
+          navigation={navigation}
+          managing={managing}
+        />
         <HomeVoiceNotice navigate={navigate} input={input} missed={missed} setMissed={setMissed} />
         <div data-yh-body="" hidden={managing} inert={managing}>
           {left && (
-            <nav>
-              <div>{navigation}</div>
-              <Button
-                variant="ghost"
-                data-current={!selection}
-                disabled={busy}
-                onClick={() => {
-                  choose(key)
-                  input.current?.focus()
-                }}
-              >
-                <SquarePen />
-                {msg.newChat}
-              </Button>
-              <h3>{msg.recent}</h3>
-              {chats.map((c) => (
-                <Button
-                  variant="ghost"
-                  key={c.chatId}
-                  disabled={busy}
-                  data-current={selection?.id === c.chatId}
-                  onClick={() => openChat(c.chatId)}
-                >
-                  <span>{c.title}</span>
-                </Button>
-              ))}
-              {tree.state === 'failed' ? (
-                <Button variant="outline" onClick={tree.retry}>
-                  {msg.retry}
-                </Button>
-              ) : (
-                !chats.length && (
-                  <p>{bot && tree.state === 'loading' ? msg.loading : msg.noHistory}</p>
-                )
-              )}
-              <footer>
-                <Button variant="ghost" onClick={settings} aria-label={msg.settings}>
-                  <Settings />
-                  <span>{msg.settings}</span>
-                </Button>
-              </footer>
-            </nav>
+            <HomeNav
+              owner={key}
+              unassigned={!!drafts['']}
+              bots={bots}
+              busy={busy}
+              activity={() => {
+                collapse()
+                setPanelMode('activity')
+              }}
+              item={(b, uid) => showBot(navigate, b, false, uid)}
+              navigate={navigate}
+              create={create}
+              choose={choose}
+              navigation={navigation}
+              settings={settings}
+              close={close}
+            />
           )}
           <EmbeddedComposerHint value={bot ? msg.ask(bot.name) : msg.enterMessage}>
             <HomeChat
-              navigation={navigation}
               left={left}
               bots={bots}
               hasUnassignedDraft={Boolean(drafts[''])}
@@ -286,11 +331,12 @@ export default function Home({
               busy={busy}
               choose={choose}
               create={create}
-              selection={selection}
+              selection={current}
               session={session}
               input={input}
               draft={draft}
               onDraft={(text) => {
+                setNewDraft(true)
                 if (!key) {
                   setOwner('')
                 }
@@ -306,6 +352,16 @@ export default function Home({
               settings={settings}
             />
           </EmbeddedComposerHint>
+          {panelMode && (
+            <HomePanel
+              panelMode={panelMode}
+              dismiss={() => setPanelMode(null)}
+              tree={tree}
+              chats={chats}
+              openChat={openChat}
+              busy={busy}
+            />
+          )}
         </div>
         {managing && (
           <HomeStatus

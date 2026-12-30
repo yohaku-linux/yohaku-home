@@ -49,7 +49,9 @@ export const APP_RAIL_DESTINATION_IDS = [
 ] as const
 export type AppRailDestinationId = (typeof APP_RAIL_DESTINATION_IDS)[number]
 
-type AppRailPageState = AppRailSettingsState & Pick<UISlice, 'activeView'>
+type AppRailPageState = AppRailSettingsState &
+  Pick<UISlice, 'activeView'> &
+  Partial<Pick<UISlice, 'sidebarOverlayOpen'>>
 
 /** A rail destination is open with the rail on: the page fills the width and the workspace list body collapses. */
 export function selectRailPageHidesWorkspaceList(state: AppRailPageState): boolean {
@@ -68,13 +70,16 @@ export const showsWorkspaceSidebarForView = (v: TopLevelView): boolean =>
 export function selectWorkspaceListOpen(
   state: AppRailPageState & Pick<UISlice, 'sidebarOpen'>
 ): boolean {
-  return state.sidebarOpen && !selectRailPageHidesWorkspaceList(state)
+  return (state.sidebarOverlayOpen ?? state.sidebarOpen) && !selectRailPageHidesWorkspaceList(state)
 }
 
 /** Width the rail and the workspace list take from the window together. */
 export function selectLeftColumnWidth(
   state: AppRailPageState & Pick<UISlice, 'sidebarOpen' | 'sidebarWidth'>
 ): number {
-  const listShown = showsWorkspaceSidebarForView(state.activeView) && selectWorkspaceListOpen(state)
+  const listShown =
+    state.sidebarOverlayOpen == null &&
+    showsWorkspaceSidebarForView(state.activeView) &&
+    selectWorkspaceListOpen(state)
   return selectAppRailWidth(state) + (listShown ? state.sidebarWidth : 0)
 }

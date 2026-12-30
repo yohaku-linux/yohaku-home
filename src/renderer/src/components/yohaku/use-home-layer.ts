@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 export function useHomeLayer({
   open,
   dialog,
@@ -59,4 +59,25 @@ export function useHomeLayer({
       composing.current = value ? input.current : null
     }
   }
+}
+
+export function useHomeFocus(open: boolean, managing: boolean) {
+  const previous = useRef<HTMLElement | null>(null)
+  const back = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (open && managing) {
+      back.current?.focus()
+    } else if (open && previous.current) {
+      const target = previous.current
+      previous.current = null
+      if (target.isConnected) {
+        target.focus()
+      } else {
+        ;(input.current ?? panel.current)?.focus()
+      }
+    }
+  }, [open, managing])
+  const input = useRef<HTMLTextAreaElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  return { previous, back, input, panel }
 }

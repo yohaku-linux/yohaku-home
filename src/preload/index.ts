@@ -231,6 +231,9 @@ const api = {
 
 if (process.contextIsolated) {
   try {
+    if (process.platform === 'linux' && process.env.YOHAKU_DESKTOP_SOCKET) {
+      contextBridge.exposeInMainWorld('yohakuDesktop', true)
+    }
     contextBridge.exposeInMainWorld('api', api)
   } catch (error) {
     console.error(error)

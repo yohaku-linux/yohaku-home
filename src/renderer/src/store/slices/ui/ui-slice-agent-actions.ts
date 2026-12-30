@@ -42,6 +42,8 @@ export function createUiAgentActions(
 ): Pick<
   UISlice,
   | 'sidebarOpen'
+  | 'sidebarOverlayOpen'
+  | 'setSidebarOverlayOpen'
   | 'sidebarWidth'
   | 'toggleSidebar'
   | 'setSidebarOpen'
@@ -65,7 +67,14 @@ export function createUiAgentActions(
     ...createUiActivityActions(set, get),
     sidebarOpen: !isTabWindow(),
     sidebarWidth: 280,
-    toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+    sidebarOverlayOpen: null,
+    setSidebarOverlayOpen: (open) => set({ sidebarOverlayOpen: open }),
+    toggleSidebar: () =>
+      set((s) =>
+        s.sidebarOverlayOpen == null
+          ? { sidebarOpen: !s.sidebarOpen }
+          : { sidebarOverlayOpen: !s.sidebarOverlayOpen }
+      ),
     setSidebarOpen: (open) => set({ sidebarOpen: open }),
     setSidebarWidth: (width) => set({ sidebarWidth: width }),
     agentSendPopoverTargetMode: null,

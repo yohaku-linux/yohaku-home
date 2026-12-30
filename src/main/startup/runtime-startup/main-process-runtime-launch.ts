@@ -263,6 +263,13 @@ export async function initializeMainProcessRuntimeLaunch(
     }
   }
   if (!serveOptions && state.activeOrcaProfile) {
+    const desktopSocket = process.env.YOHAKU_DESKTOP_SOCKET
+    const profile = state.activeOrcaProfile.profileDirectory
+    if (desktopSocket && !isOrcadSidecarLaunch() && process.platform === 'linux') {
+      void import('../../yohaku-desktop')
+        .then(({ startDesktop }) => startDesktop(runtime, desktopSocket, profile))
+        .catch(() => console.warn('[Yohaku] desktop bridge unavailable'))
+    }
     installDesktopWindowOwnershipAdapter({
       runtime,
       nativeSettings: state.nativeSettings,

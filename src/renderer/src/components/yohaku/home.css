@@ -8,11 +8,22 @@
   max-width: none;
   max-height: none;
   border: 0;
-  background: white;
+  background: var(--background);
   overflow: hidden;
 }
 .yh-layer::backdrop {
-  background: white;
+  background: var(--background);
+}
+.dark .yh-layer {
+  --foreground: var(--color-slate-100);
+  --muted-foreground: var(--color-slate-300);
+  --accent: var(--color-slate-800);
+  --background: color-mix(in srgb, var(--color-slate-950) 74%, var(--color-sky-950));
+  --sidebar: color-mix(in srgb, var(--background) 92%, var(--color-sky-900));
+  --border: color-mix(in srgb, var(--color-slate-400) 36%, var(--background));
+}
+.yh-layer:not(.dark *) {
+  --sidebar: var(--color-slate-50);
 }
 [data-yh] {
   position: fixed;
@@ -20,13 +31,14 @@
   z-index: 0;
   display: flex;
   flex-direction: column;
-  --line: #dadde2;
-  --ink: #0a0a0a;
-  --quiet: #696969;
-  background: white;
+  --yh-nav: clamp(238px, 18.4vw, 320px);
+  --line: var(--border);
+  --ink: var(--foreground);
+  --quiet: var(--muted-foreground);
+  background: var(--background);
   color: var(--ink);
-  color-scheme: light;
-  font-size: clamp(15px, 1.18vw, 20px);
+  color-scheme: inherit;
+  font-size: var(--text-sm);
   line-height: 1.45;
   -webkit-app-region: no-drag;
   pointer-events: auto;
@@ -45,7 +57,7 @@
 [data-yh]
   :is(header, nav, [data-yh-settings], [data-yh-tools], [data-yh-start])
   button:is(:hover, [data-current='true']) {
-  background: #e4e6ea;
+  background: var(--accent);
 }
 [data-yh] :is(header, nav, [data-yh-settings], [data-yh-tools], [data-yh-start]) svg {
   width: 1.2em;
@@ -75,30 +87,105 @@
   -webkit-app-region: drag;
 }
 [data-yh] header button {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
   -webkit-app-region: no-drag;
 }
-[data-yh] header button {
-  padding-right: 3.5em;
+[data-yh] header {
+  padding: 0 0.65em 0 0;
+  gap: 0.2em;
+  justify-content: flex-start;
 }
-[data-yh] header i {
-  width: 1.2em;
-  height: 5px;
-  border-radius: 5px;
-  background: currentColor;
+[data-yh] header strong {
+  width: var(--yh-nav);
+  flex: none;
+  border-right: 1px solid var(--line);
+  height: 100%;
 }
-[data-yh] header i:after {
-  content: '••';
-  letter-spacing: 0.75em;
+[data-yh-tabs],
+[data-yh-tabs] > div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 0.25em;
+}
+[data-yh-tabs] {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-app-region: no-drag;
+}
+[data-yh-tabs] > div {
+  flex: none;
+  border-radius: 0.55em;
+}
+[data-yh-tabs] > div[data-current='true'],
+[data-yh] :is(header, nav) button[data-current='true']:not(:hover) {
+  background: color-mix(in srgb, var(--unread) 18%, var(--background));
+}
+[data-yh-tabs] > div button:first-child {
+  padding-right: 0;
+}
+[data-yh] nav > div {
+  border-top: 1px solid var(--line);
+  margin-top: 0.5em;
+}
+[data-yh] nav button[data-yh-item] {
+  padding-left: 3.6rem;
+  font-size: var(--text-xs);
+  height: 2.1em;
+}
+[data-yh] nav button[data-yh-item] svg {
+  color: var(--unread);
+  width: 1em;
+}
+[data-yh] nav footer {
+  border-top: 1px solid var(--line);
+}
+[data-yh-body] {
   position: relative;
-  left: 2.8em;
-  top: -0.65em;
+}
+[data-yh-panel] {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar);
+  width: min(100%, 24rem);
+  overflow: auto;
+  border-left: 1px solid var(--line);
+  z-index: 4;
+}
+[data-yh-start] article > div,
+[data-yh-chat] .native-chat-composer-card [data-compact] {
+  border-top: 1px solid var(--line);
+  padding-top: 0.55rem;
+}
+
+@media (min-width: 900px) {
+  [data-yh] [data-yh-tools][data-assigned='true']:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    padding: 0;
+  }
+}
+@media (max-width: 899px) {
+  [data-yh] header strong {
+    display: none;
+  }
+  [data-yh] header {
+    padding-inline: 0.25rem;
+  }
+  [data-yh] header:has(> strong:only-child) {
+    display: none;
+  }
 }
 [data-yh] header strong {
   font-size: 1.08em;
   gap: 0.55em;
+}
+.dark [data-yh] header strong img {
+  mix-blend-mode: screen;
+  filter: invert(1) hue-rotate(180deg);
 }
 [data-yh] header strong img {
   width: 1.5em;
@@ -120,11 +207,11 @@
 [data-yh] [data-yh-settings] {
   overflow: auto;
   overscroll-behavior: contain;
-  background: white;
+  background: var(--background);
 }
 [data-yh] nav {
-  flex: 0 0 clamp(234px, 17.8vw, 355px);
-  background: #f3f5f8;
+  flex: 0 0 var(--yh-nav);
+  background: var(--sidebar);
   border-right: 1px solid var(--line);
   padding: 0 0.6em 0.9em;
   gap: 0.12em;
@@ -141,14 +228,15 @@
   justify-content: flex-start;
   flex: none;
 }
-[data-yh] :is(nav, [data-yh-settings]) button span {
+[data-yh] nav button > [data-yh-label],
+[data-yh] [data-yh-settings] button > span {
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: left;
   flex: 1;
 }
 [data-yh] nav h3 {
-  margin: 2em 0.75em 0.45em;
+  margin: 0 0.75em;
   font-size: 0.84em;
   font-weight: 550;
   color: var(--quiet);
@@ -227,7 +315,7 @@
   padding: 0 2% clamp(12px, 3vh, 30px);
 }
 [data-yh-start] > div {
-  width: min(100%, 72rem);
+  width: min(100%, 54rem);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -250,20 +338,20 @@
 }
 [data-yh-start] article {
   border: 1px solid var(--line);
-  border-radius: 1.65em;
+  border-radius: 1em;
   padding: 0.8em 1em;
   display: flex;
   flex-direction: column;
   gap: 0.65em;
 }
 [data-yh-start] article:focus-within {
-  border-color: #c9cdd3;
+  border-color: var(--unread);
 }
 [data-yh-start] textarea {
   resize: none;
   outline: none;
   color: inherit;
-  background: white;
+  background: var(--background);
   width: 100%;
   height: 2.2em;
   font-size: 1.08em;
@@ -274,8 +362,8 @@
   color: var(--quiet);
 }
 [data-yh] [data-yh-start] article > div > button:last-child {
-  background: var(--ink);
-  color: white;
+  background: var(--color-blue-600);
+  color: var(--color-white);
   border-radius: 50%;
   opacity: 1;
 }
@@ -285,7 +373,7 @@
 @media (max-width: 899px) {
   [data-yh] nav {
     position: absolute;
-    inset: clamp(38px, 4.9vh, 50px) auto 0 0;
+    inset: 0 auto 0 0;
     z-index: 3;
     width: min(100%, 310px);
     box-shadow: var(--shadow-floating);
@@ -298,15 +386,6 @@
   }
 }
 @media (max-width: 600px) {
-  [data-yh] header button {
-    position: static;
-    transform: none;
-    margin-left: auto;
-    padding: 0;
-  }
-  [data-yh] header i {
-    display: none;
-  }
   [data-yh-start] textarea {
     font-size: 16px;
   }
@@ -347,13 +426,13 @@
   background: inherit;
 }
 [data-yh-chat] {
-  width: min(100%, 74rem);
+  width: min(100%, 56rem);
   min-width: 0;
   margin-inline: auto;
 }
 /* The chat surface sets its measure inline. Match the Home composer only here. */
 [data-yh-chat] .native-chat-appearance {
-  --chat-content-max-width: 72rem !important;
+  --chat-content-max-width: 54rem !important;
 }
 
 [data-yh-start] article > div {
@@ -371,12 +450,12 @@
   padding-bottom: clamp(12px, 3vh, 30px);
 }
 [data-yh-chat] .native-chat-composer-card {
-  border-radius: 1.65em;
+  border-radius: 1em;
   padding: 0.8em 1em;
   box-shadow: none;
 }
 [data-yh-chat] .native-chat-composer-card [contenteditable='true'] {
-  font-size: clamp(16px, 1.28vw, 22px);
+  font-size: var(--text-base);
   min-height: 2.5em;
 }
 [data-yh-chat] [data-composer-control='model'] {
@@ -426,18 +505,6 @@
 [data-yh-chat] .native-chat-empty-state-content:has(.line-clamp-3) > p[class] {
   display: none;
 }
-@media (min-width: 1500px) {
-  [data-yh-start] > div,
-  [data-yh-chat] {
-    position: relative;
-    right: 18px;
-  }
-  [data-yh] [data-yh-start] > div > img {
-    position: relative;
-    right: 10px;
-    top: 6px;
-  }
-}
 @media (min-width: 900px) {
   [data-yh-chat] [data-composer-control='permissions'] button svg,
   [data-yh-chat] [data-composer-control='attach'] button svg {
@@ -449,7 +516,7 @@
     height: 30px;
   }
   [data-yh-chat] [data-composer-control='model'] button {
-    font-size: 20px;
+    font-size: var(--text-sm);
   }
   [data-yh-chat] [data-composer-control='model']::before {
     content: '';

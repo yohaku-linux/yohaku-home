@@ -157,6 +157,9 @@ export type DiffNotesSendMenuOpenRequest = {
 
 export type UISliceCore = {
   sidebarOpen: boolean
+  /** null uses the saved docked layout. A temporary overlay never changes sidebarOpen. */
+  sidebarOverlayOpen: boolean | null
+  setSidebarOverlayOpen: (open: boolean | null) => void
   sidebarWidth: number
   toggleSidebar: () => void
   setSidebarOpen: (open: boolean) => void

@@ -74,7 +74,8 @@ function Sidebar({
   const sidebarOpen = useAppStore(selectWorkspaceListOpen)
   // Why the saved choice: a rail page only hides the rows (zero width, inert), so their drafts, open dialogs, sort
   // session and smart-sort latch survive the visit; only the user's own collapse unmounts them.
-  const rowsMounted = useAppStoreKey('sidebarOpen')
+  const savedOpen = useAppStoreKey('sidebarOpen')
+  const rowsMounted = useAppStoreKey('sidebarOverlayOpen') === true || savedOpen
   const hiddenByRailPage = useAppStore(selectRailPageHidesWorkspaceList)
   useRailPageListFocusRelease(hiddenByRailPage)
   const { setAgentDashboardDrawerOpen, fetchAllWorktrees } = appStoreActions

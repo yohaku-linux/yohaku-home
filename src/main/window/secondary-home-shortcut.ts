@@ -3,7 +3,12 @@ import { isHomeShortcut } from '../../shared/window-ownership/home-shortcut'
 import { windowOfSender } from './app-window-registry'
 
 export function routeSecondaryHomeShortcut(window: BrowserWindow, input: Input): boolean {
-  if (input.type !== 'keyDown' || input.isComposing || !isHomeShortcut(input)) {
+  if (
+    (process.platform === 'linux' && process.env.YOHAKU_DESKTOP_SOCKET) ||
+    input.type !== 'keyDown' ||
+    input.isComposing ||
+    !isHomeShortcut(input)
+  ) {
     return false
   }
   const sourceWindowKey = windowOfSender(window.webContents)?.windowKey

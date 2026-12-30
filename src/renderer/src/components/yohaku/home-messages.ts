@@ -3,6 +3,12 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 export const brand = { home: 'Yohaku Home', system: 'Yohaku Linux', app: 'Orca' }
 
 const ja = {
+  home: 'ホーム',
+  activity: 'アクティビティセンター',
+  automation: 'オートメーション',
+  mine: 'マイ Bot',
+  items: 'すべての Items',
+  botSettings: 'Bot 設定',
   nav: 'ナビゲーション',
   separateDrafts: '会話に下書きがあるため、入力した文は「新しいチャット」に残しました。',
   attach: 'ファイルを添付',
@@ -65,6 +71,12 @@ const ja = {
   ask: (name: string) => `${name}に聞いてみる`
 }
 const en: typeof ja = {
+  home: 'Home',
+  activity: 'Activity Center',
+  automation: 'Automations',
+  mine: 'My bots',
+  items: 'All Items',
+  botSettings: 'Bot settings',
   nav: 'Navigation',
   separateDrafts: 'This conversation has a draft. Your text is still in New chat.',
   attach: 'Attach file',

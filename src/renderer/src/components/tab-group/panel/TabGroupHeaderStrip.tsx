@@ -57,7 +57,9 @@ export function TabGroupHeaderStrip({
   hoveredTabInsertion
 }: TabGroupHeaderStripProps): React.JSX.Element {
   const rightSidebarOpen = useAppStoreKey('rightSidebarOpen')
-  const sidebarOpen = useAppStoreKey('sidebarOpen')
+  // A temporary overlay leaves the saved preference intact, but the controls still float.
+  const sidebarOverlayOpen = useAppStoreKey('sidebarOverlayOpen')
+  const sidebarDocked = useAppStoreKey('sidebarOpen') && sidebarOverlayOpen == null
   const reserveRightTitlebarSpace = reserveClosedExplorerToggleSpace && !rightSidebarOpen
   const model = useTabGroupWorkspaceModel({ groupId, worktreeId })
   const {
@@ -102,7 +104,9 @@ export function TabGroupHeaderStrip({
     >
       {/* Why: app regions apply in DOM order, ignoring z-index, so the floating header's drag area and no-drag
           buttons only survive when this strip's drag surface starts after the spacer. */}
-      {reserveCollapsedSidebarHeaderSpace && !sidebarOpen ? <CollapsedSidebarHeaderSpacer /> : null}
+      {reserveCollapsedSidebarHeaderSpace && !sidebarDocked ? (
+        <CollapsedSidebarHeaderSpacer />
+      ) : null}
       {leading}
       <div
         className="flex min-w-0 flex-1 items-stretch overflow-hidden pr-1"
